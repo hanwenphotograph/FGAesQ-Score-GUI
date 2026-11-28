@@ -1,0 +1,120 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:model="using:Fgaesq.Desktop.Inference"
+        x:Class="Fgaesq.Desktop.MainWindow"
+        Title="FGAesQ 照片排序" Icon="/Assets/FGAesQ.ico" Width="1160" Height="760" MinWidth="880" MinHeight="590"
+        WindowStartupLocation="CenterScreen" Background="#101719" Foreground="#E8F0EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="13,8" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#ACE2CA" />
+      <Setter Property="Foreground" Value="#112C20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#9FB1AE" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="8,9" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="22" RowSpacing="15">
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+      <TextBlock Text="照片排序" FontSize="27" FontWeight="SemiBold" />
+      <TextBlock Grid.Row="1" Text="FGAesQ 本地审美评分" Classes="muted" FontSize="13" Margin="0,4,0,0" />
+      <Border Grid.Column="1" Grid.RowSpan="2" Background="#21332E" Padding="10,5"
+              VerticalAlignment="Center" CornerRadius="7">
+        <TextBlock x:Name="DeviceLabel" Text="本机推理" Foreground="#ACE2CA" FontSize="12" />
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="1" Background="#182224" BorderBrush="#2A3738" BorderThickness="1"
+            CornerRadius="12" Padding="12">
+      <Grid RowDefinitions="Auto,Auto" RowSpacing="9" ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="PickFiles" Content="选照片" Click="OnPickFiles" />
+          <Button x:Name="PickFolders" Content="选文件夹" Click="OnPickFolders" />
+          <ComboBox x:Name="ModePicker" SelectedIndex="0" MinWidth="130"
+                    SelectionChanged="OnModeChanged" AutomationProperties.Name="评分模式">
+            <ComboBoxItem Content="同组比较" />
+            <ComboBoxItem Content="独立评分" />
+          </ComboBox>
+          <ComboBox x:Name="DevicePicker" SelectedIndex="0" MinWidth="117"
+                    AutomationProperties.Name="推理设备">
+            <ComboBoxItem Content="设备 · 自动" />
+            <ComboBoxItem Content="强制 GPU" />
+            <ComboBoxItem Content="仅 CPU" />
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="CancelRank" Content="取消" IsVisible="False" Click="OnCancel" />
+          <Button x:Name="StartRank" Classes="primary" Content="开始排序" IsEnabled="False" Click="OnRank" />
+        </StackPanel>
+        <TextBlock x:Name="SelectionLabel" Grid.Row="1" Grid.ColumnSpan="2"
+                   Classes="muted" Text="选择照片或文件夹" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="1.05*,1.35*" ColumnSpacing="14">
+      <Border Padding="14" Background="#182224" BorderBrush="#2A3738" BorderThickness="1" CornerRadius="12">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="ResultsTitle" Text="照片列表" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button x:Name="ExportCsv" Grid.Column="1" Content="导出 CSV" IsEnabled="False" Click="OnExport" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="44,*,75" Margin="8,0,10,0">
+            <TextBlock Text="名次" Classes="muted" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="文件" Classes="muted" FontSize="12" />
+            <TextBlock Grid.Column="2" Text="审美分" Classes="muted" FontSize="12" HorizontalAlignment="Right" />
+          </Grid>
+          <ListBox x:Name="PhotosList" Grid.Row="2" Background="#131C1E" CornerRadius="8"
+                   SelectionChanged="OnPhotoSelected">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="model:DisplayPhoto">
+                <Grid ColumnDefinitions="44,*,75" ToolTip.Tip="{Binding Path}">
+                  <TextBlock Text="{Binding RankLabel}" VerticalAlignment="Center"
+                             Foreground="#ACE2CA" FontSize="15" FontWeight="SemiBold" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Group}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding ScoreLabel}" HorizontalAlignment="Right"
+                             VerticalAlignment="Center" FontWeight="SemiBold" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="1" Padding="14" Background="#182224" BorderBrush="#2A3738"
+              BorderThickness="1" CornerRadius="12">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="预览" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button x:Name="OpenOriginal" Grid.Column="1" Content="打开原图" IsEnabled="False" Click="OnOpenOriginal" />
+          </Grid>
+          <Border Grid.Row="1" CornerRadius="8" ClipToBounds="True" Background="#0F1618">
+            <Grid>
+              <TextBlock x:Name="PreviewHint" Text="选中照片后显示预览" Classes="muted"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image x:Name="PreviewImage" Stretch="Uniform" />
+            </Grid>
+          </Border>
+          <TextBlock x:Name="PreviewCaption" Grid.Row="2" Classes="muted" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="6">
+      <TextBlock x:Name="StatusLabel" Classes="muted" Text="就绪" TextWrapping="Wrap" />
+      <ProgressBar x:Name="WorkProgress" Grid.Row="1" Height="4" IsVisible="False" />
+    </Grid>
+  </Grid>
+</Window>

@@ -1,0 +1,18 @@
+# FGAesQ 照片排序
+
+[English](README.md)
+
+双击 **Open FGAesQ.cmd** 或运行 **app\FGAesQ.exe**。移动时请保留整合包内的目录结构。推理在本机执行，导入的原图只供读取。
+
+- **同组比较**使用 FGAesQ 官方的逐对比较预处理和分数汇总。在文件夹导入中，每个含有照片的目录单独成组，包括子目录。组里只有一张照片时使用独立评分。
+- **独立评分**为每张照片单独打分，再统一按分数排序，适合题材混杂或照片数量较多的目录。同组比较对 100 张照片需要执行 4,950 次。
+- 选中列表项后可预览或打开原图。评分完成后可导出 UTF-8 CSV。
+- 支持 JPEG、PNG、WebP、BMP、TIFF。预览和评分都读取 EXIF 方向，评分时长边限制为 2,048 像素。
+
+设备可选自动、强制 GPU 或仅 CPU。排序会自动并行预处理照片，并将多张照片合批推理。悬停在设备标识上可查看预处理并发数和初始批次上限。输出为总体审美分。本地运行无需云账号或 API 密钥。
+
+## 模型来源与打包
+
+- FGAesQ 官方[推理代码](https://github.com/yzc-ippl/FG-IAA/tree/b41a5392800bc5f6c08b0d232192cbd03e49a6fe)和[模型权重](https://huggingface.co/yzc002/FGAesQ/tree/75df5481b05bf6d086df017aa2fb04be00aa39f9)。
+- 权重的 SHA-256 为 `7249cd7066aae7067258cc28d13fef1a369693e557c2fd9ac172edfaebd1af65`。桌面程序直接从该权重初始化其中的 CLIP 模型。
+- 运行时和模型文件就位后，在本目录运行 `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release` 可以重新发布。便携 ZIP 输出至 `bin\Release-Archives`。

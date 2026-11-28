@@ -1,0 +1,13 @@
+# Installed desktop app, portable runtime and model weights
+/app/
+/runtime/
+/models/
+
+# Published packages and build output
+bin/
+obj/
+.vs/
+
+# Local Python bytecode
+__pycache__/
+*.py[cod]

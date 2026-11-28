@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FGAesQ</AssemblyName>
+    <Product>FGAesQ Photo Ranker</Product>
+    <Version>1.1.0</Version>
+    <ApplicationIcon>Assets\FGAesQ.ico</ApplicationIcon>
+    <PublishDir>$(MSBuildProjectDirectory)\..\..\app\</PublishDir>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\FGAesQ.ico" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+  </ItemGroup>
+
+  <Target Name="ArchivePortablePackage" AfterTargets="Publish" Condition="'$(SkipPortableArchive)' != 'true'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Packaging\Archive.ps1&quot; -PublishDirectory &quot;$(PublishDir).&quot; -RuntimeIdentifier &quot;$(RuntimeIdentifier)&quot;" />
+  </Target>
+</Project>
