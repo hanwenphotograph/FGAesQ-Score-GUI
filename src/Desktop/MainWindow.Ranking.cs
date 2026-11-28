@@ -23,6 +23,7 @@ public partial class MainWindow
         using var cancellation = new CancellationTokenSource();
         currentRank = cancellation;
         skipped = 0;
+        ToolTip.SetTip(StatusLabel, null);
         SetBusy(true);
         WorkProgress.Value = 0;
         WorkProgress.IsVisible = true;
@@ -32,9 +33,7 @@ public partial class MainWindow
         {
             var request = new RankRequest(SeriesMode ? "series" : "single", device, groups);
             ranked = await worker.RankAsync(request, ShowProgress, cancellation.Token);
-            PhotosList.ItemsSource = ranked.Select(row => new DisplayPhoto(
-                row.Group, row.Path, row.Rank, row.Score)).ToArray();
-            PhotosList.SelectedIndex = ranked.Count > 0 ? 0 : -1;
+            ShowRankedPhotos();
             ResultsTitle.Text = SeriesMode ? "分组排序结果" : "独立评分结果";
             StatusLabel.Text = skipped > 0
                 ? $"完成 · 已评分 {ranked.Count} 张 · 跳过 {skipped} 张无法读取的照片"
@@ -65,6 +64,7 @@ public partial class MainWindow
         CancelRank.IsVisible = busy && canCancel;
         CancelRank.IsEnabled = busy && canCancel;
         ExportCsv.IsEnabled = !busy && ranked.Count > 0;
+        RenameScored.IsEnabled = ExportCsv.IsEnabled;
         if (busy)
             StartRank.IsEnabled = false;
         else

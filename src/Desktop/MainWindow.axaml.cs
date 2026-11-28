@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly FgaWorker? worker;
     private CancellationTokenSource? currentRank;
     private CancellationTokenSource? currentPreview;
+    private Task activePreview = Task.CompletedTask;
     private int skipped;
 
     public MainWindow()
@@ -99,6 +100,8 @@ public partial class MainWindow : Window
     {
         ranked = Array.Empty<RankRow>();
         ExportCsv.IsEnabled = false;
+        RenameScored.IsEnabled = false;
+        ToolTip.SetTip(StatusLabel, null);
         ResultsTitle.Text = "照片列表";
         PhotosList.ItemsSource = groups.SelectMany(group =>
             group.Paths.Select(path => new DisplayPhoto(group.Name, path))).ToArray();
@@ -128,7 +131,10 @@ public partial class MainWindow : Window
                 : $"{count} 张照片 · 每张独立打分后统一排序";
     }
 
-    private async void OnPhotoSelected(object? sender, SelectionChangedEventArgs args)
+    private void OnPhotoSelected(object? sender, SelectionChangedEventArgs args) =>
+        activePreview = RefreshPreviewAsync();
+
+    private async Task RefreshPreviewAsync()
     {
         currentPreview?.Cancel();
         ClearPreview();

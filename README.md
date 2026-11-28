@@ -2,11 +2,12 @@
 
 [简体中文](README_CN.md)
 
-Double-click **Open FGAesQ.cmd** or run **app\FGAesQ.exe**. Keep the package directories together. Inference is local and the files you import are read-only.
+Double-click **Open FGAesQ.cmd** or run **app\FGAesQ.exe**. Keep the package directories together. Inference runs locally.
 
 - **Compare within groups** pairs every photo with the other photos in its group using the official FGAesQ series preprocessing and score aggregation. A folder import treats each directory containing photos as a group, including nested folders. A group containing a single photo uses the single-image mode.
 - **Score individually** gives each imported photo its own aesthetic score and combines the results into one ranking. It works better for a mixed folder and scales linearly. A group of 100 photos in comparison mode needs 4,950 comparisons.
 - Select a photo to preview it, open the original, or export the ranking as a UTF-8 CSV from the toolbar.
+- After scoring, **分数写入文件名** renames originals in place, for example from XE5C0769.JPG to XE5C0769_FGAesQ-4.7180.JPG. Scoring again lets you update the existing score suffix. Files with occupied destination names are skipped.
 - JPEG, PNG, WebP, BMP and TIFF are supported. The preview and scoring both honor EXIF orientation. Scoring limits images to a 2,048-pixel long edge.
 
 The device selector offers automatic CUDA detection, forced CUDA, and CPU. Ranking automatically runs photo preprocessing in parallel and scores multiple images per inference batch. The device badge tooltip reports the number of preprocessing workers and the initial batch size limit. The output is an overall aesthetic score. The app runs without a cloud account or API key.

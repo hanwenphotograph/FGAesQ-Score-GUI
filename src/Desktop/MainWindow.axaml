@@ -66,7 +66,11 @@
         <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="ResultsTitle" Text="照片列表" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button x:Name="ExportCsv" Grid.Column="1" Content="导出 CSV" IsEnabled="False" Click="OnExport" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <Button x:Name="RenameScored" Content="分数写入文件名" IsEnabled="False" Click="OnRenameScored"
+                      ToolTip.Tip="在原文件名末尾写入 FGAesQ 和分数" />
+              <Button x:Name="ExportCsv" Content="导出 CSV" IsEnabled="False" Click="OnExport" />
+            </StackPanel>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="44,*,75" Margin="8,0,10,0">
             <TextBlock Text="名次" Classes="muted" FontSize="12" />
