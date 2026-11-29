@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Fgaesq.Desktop.CommandLine;
 using Fgaesq.Desktop.Inference;
 
 namespace Fgaesq.Desktop;
@@ -12,6 +13,11 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (string.Equals(Path.GetFileName(Environment.ProcessPath), "FGAesQ.Cli.exe", StringComparison.OrdinalIgnoreCase))
+            return CliEntryPoint.RunAsync(args).GetAwaiter().GetResult();
+        if (args.FirstOrDefault() == "--cli")
+            return CliEntryPoint.RunAsync(args[1..]).GetAwaiter().GetResult();
+
         if (args.Length == 3 && args[0] == "--verify")
         {
             // Run the exact desktop-to-worker path without opening a window.

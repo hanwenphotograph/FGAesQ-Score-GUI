@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -153,11 +151,7 @@ public partial class MainWindow
             await using var stream = await file.OpenWriteAsync();
             if (stream.CanSeek)
                 stream.SetLength(0);
-            await using var writer = new StreamWriter(stream, new UTF8Encoding(true));
-            await writer.WriteLineAsync("组别,名次,文件名,审美分,完整路径");
-            foreach (var row in results)
-                await writer.WriteLineAsync(string.Join(",", Escape(row.Group), row.Rank.ToString(CultureInfo.InvariantCulture),
-                    Escape(row.Name), row.Score.ToString("0.000000", CultureInfo.InvariantCulture), Escape(row.Path)));
+            await RankCsv.WriteAsync(stream, results);
 
             StatusLabel.Text = $"已导出 {results.Count} 张照片的排名。";
         }
@@ -165,12 +159,5 @@ public partial class MainWindow
         {
             StatusLabel.Text = $"导出失败 · {error.Message}";
         }
-    }
-
-    private static string Escape(string value)
-    {
-        if (value.Length > 0 && "=+-@\t\r\n".Contains(value[0]))
-            value = "'" + value;
-        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 }

@@ -15,6 +15,23 @@ Double-click **Open FGAesQ.cmd** or run **app\FGAesQ.exe**. Keep the package dir
 
 The device selector offers automatic CUDA detection, forced CUDA, and CPU. Ranking automatically runs photo preprocessing in parallel and scores multiple images per inference batch. The device badge tooltip reports the number of preprocessing workers and the initial batch size limit. The output is an overall aesthetic score. The app runs without a cloud account or API key.
 
+## Windows command line
+
+Run `FGAesQ.cmd` from Command Prompt or call `app\FGAesQ.Cli.exe` directly. Both run without opening the desktop window and use the same `.fgaesq.json` files as the desktop app. In a source checkout, `FGAesQ.cmd` also works after a Release build.
+
+```bat
+FGAesQ.cmd score "D:\Photos\Trip" --mode single --device auto
+FGAesQ.cmd status "D:\Photos\Trip" --json
+FGAesQ.cmd review "D:\Photos\Trip"
+FGAesQ.cmd review "D:\Photos\Trip" --group 1 --keep 1,2
+FGAesQ.cmd export "D:\Photos\Trip" --output "D:\Photos\ranking.csv"
+FGAesQ.cmd write-ratings "D:\Photos\Trip"
+```
+
+- Pass one or more folders, or pass individual photo files. Use the same selection for later commands. `score` reuses the saved scores and runs any unfinished similarity analysis. `--rescore` starts a fresh ranking and review.
+- `review` lists candidate numbers, paths, AI rankings, and saved choices. `--keep` saves the listed candidate numbers from the specified group. Run `write-ratings` to update original photo metadata. `export` expects a new output file.
+- `--json` writes results to standard output. Progress and errors go to standard error. Exit codes are `0` for success, `1` for an operation failure, `2` for invalid arguments, and `130` when scoring is canceled. From another batch file, use `call FGAesQ.cmd`.
+
 ## Sources and packaging
 
 - FGAesQ upstream [inference code](https://github.com/yzc-ippl/FG-IAA/tree/b41a5392800bc5f6c08b0d232192cbd03e49a6fe) and [checkpoint](https://huggingface.co/yzc002/FGAesQ/tree/75df5481b05bf6d086df017aa2fb04be00aa39f9).

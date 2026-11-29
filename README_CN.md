@@ -15,6 +15,23 @@
 
 设备可选自动、强制 GPU 或仅 CPU。排序会自动并行预处理照片，并将多张照片合批推理。悬停在设备标识上可查看预处理并发数和初始批次上限。输出为总体审美分。本地运行无需云账号或 API 密钥。
 
+## Windows 命令行
+
+在 CMD 中运行 `FGAesQ.cmd`，也可直接运行 `app\FGAesQ.Cli.exe`。命令行在后台完成操作，与桌面版共用 `.fgaesq.json`。在源码目录进行 Release 构建后也可使用 `FGAesQ.cmd`。
+
+```bat
+FGAesQ.cmd score "D:\照片\旅行" --mode single --device auto
+FGAesQ.cmd status "D:\照片\旅行" --json
+FGAesQ.cmd review "D:\照片\旅行"
+FGAesQ.cmd review "D:\照片\旅行" --group 1 --keep 1,2
+FGAesQ.cmd export "D:\照片\旅行" --output "D:\照片\排序.csv"
+FGAesQ.cmd write-ratings "D:\照片\旅行"
+```
+
+- 可指定一个或多个文件夹，也可指定多张照片文件。后续命令使用相同的输入范围。`score` 会复用已保存的评分并补跑相似分析，使用 `--rescore` 可重新评分和生成待复核组。
+- `review` 显示候选照片的编号、路径、AI 名次和已保存选择。`--keep` 保存指定组里要保留的照片编号。`write-ratings` 会修改原片的星级元数据，`export` 需要尚不存在的输出文件。
+- `--json` 将结果写入标准输出，进度与错误写入标准错误。退出码 `0` 表示成功，`1` 表示操作失败，`2` 表示参数无效，`130` 表示评分中途取消。在另一个批处理文件中请使用 `call FGAesQ.cmd`。
+
 ## 模型来源与打包
 
 - FGAesQ 官方[推理代码](https://github.com/yzc-ippl/FG-IAA/tree/b41a5392800bc5f6c08b0d232192cbd03e49a6fe)和[模型权重](https://huggingface.co/yzc002/FGAesQ/tree/75df5481b05bf6d086df017aa2fb04be00aa39f9)。

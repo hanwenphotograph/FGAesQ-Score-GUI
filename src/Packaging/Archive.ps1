@@ -52,7 +52,7 @@ try {
     Add-Tree (Join-Path $root 'src\Desktop') 'src/Desktop'
     Add-Tree (Join-Path $root 'src\Packaging') 'src/Packaging'
     Add-File $weights 'models/FGAesQ.pt'
-    foreach ($file in @('Open FGAesQ.cmd', 'README.md', 'README_CN.md')) {
+    foreach ($file in @('FGAesQ.cmd', 'Open FGAesQ.cmd', 'README.md', 'README_CN.md')) {
         Add-File (Join-Path $root $file) $file
     }
 }

@@ -31,9 +31,15 @@ internal sealed class FgaWorker(PackageLayout package)
         string request, Action<string> log, CancellationToken cancellationToken) =>
         RunAsync(request, message => log(JsonSerializer.Serialize(message, Json)), cancellationToken);
 
-    public async Task<(SimilarPhotoGroup[] Groups, int Skipped)> CompareSimilarAsync(string device, IReadOnlyList<PhotoRating> photos,
+    public async Task<(SimilarPhotoGroup[] Groups, int Skipped)> CompareSimilarAsync(string device, IEnumerable<RankRow> rows,
         Action<WorkerEvent> progress, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var photos = PhotoRatingScale.FromRows(rows).GroupBy(photo => photo.Stars).Where(group => group.Skip(1).Any())
+            .SelectMany(group => group).ToArray();
+        if (photos.Length == 0)
+            return ([], 0);
+
         var request = JsonSerializer.Serialize(new { operation = "review", device, photos }, Json);
         var result = await RunAsync(request, progress, cancellationToken);
         return (result.ReviewGroups ?? throw new InvalidOperationException("推理进程未返回相似照片组。"), result.Skipped);
@@ -42,6 +48,7 @@ internal sealed class FgaWorker(PackageLayout package)
     private async Task<WorkerEvent> RunAsync(
         string request, Action<WorkerEvent> progress, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var start = MakeStartInfo(package.Worker, package.Checkpoint);
         start.RedirectStandardInput = true;
         start.StandardInputEncoding = new UTF8Encoding(false);
@@ -71,6 +78,7 @@ internal sealed class FgaWorker(PackageLayout package)
             }
 
             await process.WaitForExitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var diagnostics = await errorTask;
             if (process.ExitCode != 0 || result is null)
                 throw new InvalidOperationException(error ?? GetLastDiagnostic(diagnostics));

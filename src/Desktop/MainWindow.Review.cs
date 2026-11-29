@@ -1,5 +1,4 @@
 using Avalonia.Interactivity;
-using Fgaesq.Desktop.Metadata;
 using Fgaesq.Desktop.Review;
 
 namespace Fgaesq.Desktop;
@@ -30,15 +29,9 @@ public partial class MainWindow
         if (worker is null || workspace is null)
             return;
 
-        cancellationToken.ThrowIfCancellationRequested();
         StatusLabel.Text = "正在识别同星级相似照片…";
         WorkProgress.IsIndeterminate = true;
-        var ratings = PhotoRatingScale.FromRows(ranked);
-        var candidates = ratings.GroupBy(photo => photo.Stars).Where(group => group.Skip(1).Any())
-            .SelectMany(group => group).ToArray();
-        var result = candidates.Length > 0
-            ? await worker.CompareSimilarAsync(device, candidates, ShowProgress, cancellationToken)
-            : (Groups: Array.Empty<SimilarPhotoGroup>(), Skipped: 0);
+        var result = await worker.CompareSimilarAsync(device, ranked, ShowProgress, cancellationToken);
 
         similarGroups = result.Groups;
         similaritySkipped = result.Skipped;

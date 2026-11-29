@@ -20,6 +20,30 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
   </ItemGroup>
 
+  <Target Name="IncludeConsoleAppHost" BeforeTargets="AssignTargetPaths" DependsOnTargets="_ChooseAppHost"
+          Condition="'$(UseAppHost)' == 'true' and $(RuntimeIdentifier.StartsWith('win'))">
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)FGAesQ.Cli.exe" Link="FGAesQ.Cli.exe"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+            ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Both native launchers load the same managed assembly. Only the CLI host uses the console subsystem. -->
+  <Target Name="CreateConsoleAppHost" AfterTargets="_CreateAppHost"
+          Condition="'$(AppHostSourcePath)' != '' and $(RuntimeIdentifier.StartsWith('win'))"
+          Inputs="@(IntermediateAssembly);$(AppHostSourcePath)"
+          Outputs="$(IntermediateOutputPath)FGAesQ.Cli.exe">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(IntermediateOutputPath)FGAesQ.Cli.exe"
+                   AppBinaryName="$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="false" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)FGAesQ.Cli.exe" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="ArchivePortablePackage" AfterTargets="Publish" Condition="'$(SkipPortableArchive)' != 'true'">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Packaging\Archive.ps1&quot; -PublishDirectory &quot;$(PublishDir).&quot; -RuntimeIdentifier &quot;$(RuntimeIdentifier)&quot;" />
   </Target>

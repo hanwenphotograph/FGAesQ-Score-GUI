@@ -35,7 +35,7 @@ internal sealed class WorkspaceState
         var failures = new List<string>();
         foreach (var directory in directories)
         {
-            try { directory.Config = DirectoryStateFile.Read(directory.Path); }
+            try { directory.Config = directory.SavedConfig = DirectoryStateFile.Read(directory.Path); }
             catch (Exception error) when (IsStateError(error))
             {
                 directory.Writable = false;
@@ -47,7 +47,7 @@ internal sealed class WorkspaceState
         foreach (var directory in directories.Where(directory => directory.Config is null && directory.Writable))
         {
             directory.Config = DirectoryStateFile.Create(workspace.Settings);
-            try { DirectoryStateFile.Write(directory.Path, directory.Config, replace: false); }
+            try { directory.Config = directory.SavedConfig = DirectoryStateFile.Write(directory.Path, directory.Config, null); }
             catch (Exception error) when (IsStateError(error))
             {
                 failures.Add($"{directory.Path}（{error.Message}）");
@@ -169,7 +169,7 @@ internal sealed class WorkspaceState
             {
                 if (!directory.Writable)
                     throw new IOException("现有配置无法读取，不能更新");
-                DirectoryStateFile.Write(directory.Path, directory.Config!);
+                directory.Config = directory.SavedConfig = DirectoryStateFile.Write(directory.Path, directory.Config!, directory.SavedConfig);
             }
             catch (Exception error) when (IsStateError(error))
             {
@@ -190,6 +190,7 @@ internal sealed class WorkspaceState
         public string Path { get; } = path;
         public WorkspacePhoto[] Photos { get; } = photos;
         public DirectoryConfig? Config { get; set; }
+        public DirectoryConfig? SavedConfig { get; set; }
         public bool Writable { get; set; } = true;
     }
 }
