@@ -9,17 +9,14 @@ public sealed class ReviewPhotoChoice
     private readonly Action selectionChanged;
     private bool isKept;
 
-    internal ReviewPhotoChoice(ReviewPhoto photo, int stars, double lowestScore, double highestScore,
+    internal ReviewPhotoChoice(ReviewPhoto photo, int stars, IBrush scoreBrush,
         bool isKept, Action selectionChanged)
     {
         this.photo = photo;
         this.isKept = isKept;
         this.selectionChanged = selectionChanged;
         StarsLabel = $"★ {stars}";
-        var color = photo.Score is { } score && double.IsFinite(score) && highestScore > lowestScore
-            ? new HsvColor(1, 132 * Math.Clamp((score - lowestScore) / (highestScore - lowestScore), 0, 1), 0.46, 0.95).ToRgb()
-            : Color.Parse("#B6C3C0");
-        ScoreBrush = new SolidColorBrush(color);
+        ScoreBrush = scoreBrush;
     }
 
     public string Path => photo.Path;

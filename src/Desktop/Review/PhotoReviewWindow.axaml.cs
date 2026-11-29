@@ -44,10 +44,9 @@ public partial class PhotoReviewWindow : Window
         if (!drafts.TryGetValue(group.Id, out var draft))
         {
             var kept = group.KeptPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var scores = group.Photos.Select(photo => photo.Score).OfType<double>().Where(double.IsFinite).DefaultIfEmpty().ToArray();
-            var minimum = scores.Min();
-            var maximum = scores.Max();
-            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo, group.Stars, minimum, maximum,
+            var colors = ReviewScoreColors.Sample(group.Photos);
+            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo, group.Stars,
+                photo.Score is { } score ? colors.GetValueOrDefault(score, ReviewScoreColors.Neutral) : ReviewScoreColors.Neutral,
                 kept?.Contains(photo.Path) == true, OnChoiceChanged)).ToArray();
             drafts.Add(group.Id, draft);
         }
