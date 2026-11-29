@@ -1,7 +1,21 @@
+using Fgaesq.Desktop.Inference;
+
 namespace Fgaesq.Desktop.Metadata;
 
 internal static class PhotoRatingScale
 {
+    public static PhotoRating[] FromRows(IEnumerable<RankRow> rows)
+    {
+        var valid = rows.Where(row => double.IsFinite(row.Score))
+            .DistinctBy(row => row.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (valid.Length == 0)
+            return [];
+
+        var minimum = valid.Min(row => row.Score);
+        var maximum = valid.Max(row => row.Score);
+        return valid.Select(row => new PhotoRating(row.Path, GetStars(row.Score, minimum, maximum))).ToArray();
+    }
+
     public static int GetStars(double score, double minimum, double maximum)
     {
         if (minimum == maximum)

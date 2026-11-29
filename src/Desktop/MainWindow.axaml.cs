@@ -62,7 +62,10 @@ public partial class MainWindow : Window
                 FileTypeFilter = new[] { ImageFileType }
             });
             if (files.Count > 0)
-                SetGroups(new[] { PhotoSelection.FromFiles(files.Select(x => x.TryGetLocalPath()).OfType<string>()) });
+            {
+                var paths = files.Select(x => x.TryGetLocalPath()).OfType<string>().ToArray();
+                await ImportAsync(() => [PhotoSelection.FromFiles(paths)], []);
+            }
         }
         catch (Exception error)
         {
@@ -82,11 +85,8 @@ public partial class MainWindow : Window
             if (folders.Count == 0)
                 return;
 
-            StatusLabel.Text = "正在扫描文件夹…";
             var paths = folders.Select(x => x.TryGetLocalPath()).OfType<string>().ToArray();
-            SetBusy(true, canCancel: false);
-            try { SetGroups(await Task.Run(() => PhotoSelection.FromFolders(paths))); }
-            finally { SetBusy(false); }
+            await ImportAsync(() => PhotoSelection.FromFolders(paths), paths);
         }
         catch (Exception error)
         {
@@ -94,21 +94,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetGroups(IReadOnlyList<PhotoGroup> selection)
-    {
-        groups = selection.Where(group => group.Paths.Count > 0).ToArray();
-        ResetResults();
-        StatusLabel.Text = groups.Count == 0
-            ? "未找到支持的照片。请选 JPG、PNG、WebP、BMP 或 TIFF。"
-            : "已导入照片，可以开始排序。";
-        UpdateSelection();
-    }
-
     private void ResetResults()
     {
         ranked = Array.Empty<RankRow>();
+        similarGroups = null;
         ExportCsv.IsEnabled = false;
         WriteRatings.IsEnabled = false;
+        ReviewSimilar.IsEnabled = false;
         ToolTip.SetTip(StatusLabel, null);
         ResultsTitle.Text = "照片列表";
         PhotosList.ItemsSource = groups.SelectMany(group =>
@@ -116,16 +108,14 @@ public partial class MainWindow : Window
         PhotosList.SelectedIndex = groups.Count == 0 ? -1 : 0;
     }
 
-    private void OnModeChanged(object? sender, SelectionChangedEventArgs args)
+    private async void OnModeChanged(object? sender, SelectionChangedEventArgs args)
     {
-        if (SelectionLabel is null || PhotosList is null)
+        if (SelectionLabel is null || PhotosList is null || restoringWorkspace)
             return;
-        if (ranked.Count > 0)
-        {
-            ResetResults();
-            StatusLabel.Text = "已切换评分模式。";
-        }
+        if (workspace is not null)
+            PresentWorkspace();
         UpdateSelection();
+        await SaveWorkspaceSettingsAsync();
     }
 
     private void UpdateSelection()

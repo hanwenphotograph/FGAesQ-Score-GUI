@@ -46,13 +46,14 @@
             <ComboBoxItem Content="独立评分" />
           </ComboBox>
           <ComboBox x:Name="DevicePicker" SelectedIndex="0" MinWidth="117"
-                    AutomationProperties.Name="推理设备">
+                    SelectionChanged="OnDeviceChanged" AutomationProperties.Name="推理设备">
             <ComboBoxItem Content="设备 · 自动" />
             <ComboBoxItem Content="强制 GPU" />
             <ComboBoxItem Content="仅 CPU" />
           </ComboBox>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ReviewSimilar" Content="复核相似照片" IsEnabled="False" Click="OnReviewSimilar" />
           <Button x:Name="CancelRank" Content="取消" IsVisible="False" Click="OnCancel" />
           <Button x:Name="StartRank" Classes="primary" Content="开始排序" IsEnabled="False" Click="OnRank" />
         </StackPanel>
@@ -86,7 +87,7 @@
                              Foreground="#ACE2CA" FontSize="15" FontWeight="SemiBold" />
                   <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Group}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding GroupLabel}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding ScoreLabel}" HorizontalAlignment="Right"
                              VerticalAlignment="Center" FontWeight="SemiBold" />

@@ -11,3 +11,7 @@ obj/
 # Local Python bytecode
 __pycache__/
 *.py[cod]
+
+# Per-directory photo ranking and review state
+.fgaesq.json
+.fgaesq.json.*.tmp

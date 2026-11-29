@@ -9,18 +9,13 @@ public partial class MainWindow
 {
     private async void OnWriteRatings(object? sender, RoutedEventArgs args)
     {
-        if (!WriteRatings.IsEnabled || ratingWriter is null)
+        if (!WriteRatings.IsEnabled || ratingWriter is null || workspace is not { } activeWorkspace)
             return;
 
-        var valid = ranked.Where(row => double.IsFinite(row.Score))
-            .DistinctBy(row => row.Path, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (valid.Length == 0)
+        var photos = PhotoRatingScale.FromRows(ranked);
+        if (photos.Length == 0)
             return;
 
-        var minimum = valid.Min(row => row.Score);
-        var maximum = valid.Max(row => row.Score);
-        var photos = valid.Select(row => new PhotoRating(row.Path,
-            PhotoRatingScale.GetStars(row.Score, minimum, maximum))).ToArray();
         SetBusy(true, canCancel: false);
         PhotosList.IsEnabled = false;
         OpenOriginal.IsEnabled = false;
@@ -32,6 +27,7 @@ public partial class MainWindow
         try
         {
             await activePreview;
+            var before = await Task.Run(activeWorkspace.Capture);
             var result = await ratingWriter.WriteAsync(photos);
             var status = $"已写入分级 {result.Written} 张 · 已是该分级 {result.Unchanged} 张";
             if (result.Failures.Count > 0)
@@ -42,7 +38,10 @@ public partial class MainWindow
                     .Select(failure => $"{Path.GetFileName(failure.Path)} · {failure.Reason}")));
             }
 
-            StatusLabel.Text = status;
+            var failed = result.Failures.Select(failure => failure.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var written = photos.Select(photo => photo.Path).Where(path => !failed.Contains(path));
+            var warning = await Task.Run(() => activeWorkspace.RefreshMetadata(before, written));
+            SetWorkspaceStatus(status, warning);
         }
         catch (Exception error)
         {

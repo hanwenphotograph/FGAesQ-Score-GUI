@@ -31,11 +31,16 @@ internal static class Program
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             var worker = new FgaWorker(PackageLayout.Find());
-            var results = await worker.RankJsonAsync(
+            var results = await worker.RunJsonAsync(
                 await File.ReadAllTextAsync(requestFile, timeout.Token),
                 message => log.AppendLine(message),
                 timeout.Token);
-            log.AppendLine($"Verified {results.Count} photos.");
+            if (results.Rows is { } rows)
+                log.AppendLine($"Verified {rows.Length} photos.");
+            else if (results.ReviewGroups is { } groups)
+                log.AppendLine($"Verified {groups.Length} review groups.");
+            else
+                throw new InvalidOperationException("The worker returned no results.");
         }
         catch (Exception exception)
         {

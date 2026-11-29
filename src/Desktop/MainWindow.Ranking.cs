@@ -11,48 +11,62 @@ public partial class MainWindow
 {
     private async void OnRank(object? sender, RoutedEventArgs args)
     {
-        if (worker is null || currentRank is not null || groups.Count == 0)
+        if (worker is null || workspace is null || currentRank is not null || groups.Count == 0)
             return;
 
-        var device = DevicePicker.SelectedIndex switch
+        var settings = CurrentSettings;
+        var activeWorkspace = workspace;
+        var scoresReady = false;
+        var openReview = false;
+        using var cancellation = BeginWork("正在加载本地模型…");
+        try
         {
-            1 => "cuda",
-            2 => "cpu",
-            _ => "auto"
-        };
-        using var cancellation = new CancellationTokenSource();
+            var stamps = await Task.Run(activeWorkspace.Capture, cancellation.Token);
+            var request = new RankRequest(settings.Mode, settings.Device, groups);
+            var result = await worker.RankAsync(request, ShowProgress, cancellation.Token);
+            ranked = result.Rows;
+            skipped = result.Skipped;
+            similarGroups = null;
+            scoresReady = true;
+            ShowRankedPhotos();
+            var warning = await Task.Run(() => activeWorkspace.SaveRanking(settings, ranked, skipped, stamps));
+            stateWarning = warning;
+            SetResultStatus("评分完成");
+            await CompareSimilarAsync(settings.Device, cancellation.Token);
+            openReview = true;
+        }
+        catch (OperationCanceledException)
+        {
+            SetWorkspaceStatus(scoresReady ? "评分已完成 · 相似照片分析已取消。" : "已取消排序。");
+        }
+        catch (Exception error)
+        {
+            var stage = scoresReady ? "相似照片分析失败" : "排序失败";
+            SetWorkspaceStatus($"{stage} · {error.Message}");
+        }
+        finally { EndWork(); }
+        if (openReview)
+            await OpenReviewAsync();
+    }
+
+    private CancellationTokenSource BeginWork(string message)
+    {
+        var cancellation = new CancellationTokenSource();
         currentRank = cancellation;
-        skipped = 0;
         ToolTip.SetTip(StatusLabel, null);
         SetBusy(true);
         WorkProgress.Value = 0;
         WorkProgress.IsVisible = true;
         WorkProgress.IsIndeterminate = true;
-        StatusLabel.Text = "正在加载本地模型…";
-        try
-        {
-            var request = new RankRequest(SeriesMode ? "series" : "single", device, groups);
-            ranked = await worker.RankAsync(request, ShowProgress, cancellation.Token);
-            ShowRankedPhotos();
-            ResultsTitle.Text = SeriesMode ? "分组排序结果" : "独立评分结果";
-            StatusLabel.Text = skipped > 0
-                ? $"完成 · 已评分 {ranked.Count} 张 · 跳过 {skipped} 张无法读取的照片"
-                : $"完成 · 已评分 {ranked.Count} 张";
-        }
-        catch (OperationCanceledException)
-        {
-            StatusLabel.Text = "已取消排序。";
-        }
-        catch (Exception error)
-        {
-            StatusLabel.Text = $"排序失败 · {error.Message}";
-        }
-        finally
-        {
-            currentRank = null;
-            WorkProgress.IsVisible = false;
-            SetBusy(false);
-        }
+        StatusLabel.Text = message;
+        return cancellation;
+    }
+
+    private void EndWork()
+    {
+        currentRank = null;
+        WorkProgress.IsVisible = false;
+        SetBusy(false);
     }
 
     private void SetBusy(bool busy, bool canCancel = true)
@@ -63,19 +77,31 @@ public partial class MainWindow
         DevicePicker.IsEnabled = !busy;
         CancelRank.IsVisible = busy && canCancel;
         CancelRank.IsEnabled = busy && canCancel;
-        ExportCsv.IsEnabled = !busy && ranked.Count > 0;
-        WriteRatings.IsEnabled = !busy && ratingWriter is not null && ranked.Any(row => double.IsFinite(row.Score));
+        UpdateResultActions(busy);
         if (busy)
             StartRank.IsEnabled = false;
         else
             UpdateSelection();
     }
 
+    private void UpdateResultActions(bool busy = false)
+    {
+        ExportCsv.IsEnabled = !busy && ranked.Count > 0;
+        WriteRatings.IsEnabled = !busy && ratingWriter is not null && ranked.Any(row => double.IsFinite(row.Score));
+        ReviewSimilar.IsEnabled = !busy && (similarGroups is { Length: > 0 } ||
+            (similarGroups is null && worker is not null && ranked.Count > 1));
+    }
+
     private void ShowRankedPhotos()
     {
-        var photos = ranked.Select(row => new DisplayPhoto(row.Group, row.Path, row.Rank, row.Score)).ToArray();
+        var selected = (PhotosList.SelectedItem as DisplayPhoto)?.Path;
+        var decisions = ReviewLabels();
+        var photos = ranked.Select(row => new DisplayPhoto(row.Group, row.Path, row.Rank, row.Score,
+            decisions.GetValueOrDefault(row.Path))).ToArray();
+        ResultsTitle.Text = SeriesMode ? "分组排序结果" : "独立评分结果";
         PhotosList.ItemsSource = photos;
-        PhotosList.SelectedIndex = photos.Length > 0 ? 0 : -1;
+        PhotosList.SelectedIndex = photos.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(photos,
+            photo => StringComparer.OrdinalIgnoreCase.Equals(photo.Path, selected)));
     }
 
     private void ShowProgress(WorkerEvent message)
@@ -90,15 +116,13 @@ public partial class MainWindow
                 DeviceLabel.Text += " · 并行";
                 break;
             case "status":
+                WorkProgress.IsIndeterminate = true;
                 StatusLabel.Text = message.Message;
                 break;
             case "progress":
                 WorkProgress.IsIndeterminate = false;
                 WorkProgress.Value = 100d * message.Completed / Math.Max(1, message.Total);
                 StatusLabel.Text = $"{message.Message} · {message.Completed:N0} / {message.Total:N0}";
-                break;
-            case "result":
-                skipped = message.Skipped;
                 break;
         }
     }

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Fgaesq.Desktop.Metadata;
+using Fgaesq.Desktop.Review;
 
 namespace Fgaesq.Desktop.Inference;
 
@@ -11,21 +13,33 @@ public sealed record RankRow(string Group, int Rank, string Path, double Score)
 }
 
 internal sealed record WorkerEvent(
-    string Type, string? Message, long Completed, long Total, RankRow[]? Rows, int Skipped);
+    string Type, string? Message, long Completed, long Total, RankRow[]? Rows,
+    SimilarPhotoGroup[]? ReviewGroups, int Skipped);
 
 internal sealed class FgaWorker(PackageLayout package)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<IReadOnlyList<RankRow>> RankAsync(
-        RankRequest request, Action<WorkerEvent> progress, CancellationToken cancellationToken) =>
-        RunRankAsync(JsonSerializer.Serialize(request, Json), progress, cancellationToken);
+    public async Task<(RankRow[] Rows, int Skipped)> RankAsync(
+        RankRequest request, Action<WorkerEvent> progress, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(JsonSerializer.Serialize(request, Json), progress, cancellationToken);
+        return (result.Rows ?? throw new InvalidOperationException("推理进程未返回评分。"), result.Skipped);
+    }
 
-    public Task<IReadOnlyList<RankRow>> RankJsonAsync(
+    public Task<WorkerEvent> RunJsonAsync(
         string request, Action<string> log, CancellationToken cancellationToken) =>
-        RunRankAsync(request, message => log(JsonSerializer.Serialize(message, Json)), cancellationToken);
+        RunAsync(request, message => log(JsonSerializer.Serialize(message, Json)), cancellationToken);
 
-    private async Task<IReadOnlyList<RankRow>> RunRankAsync(
+    public async Task<(SimilarPhotoGroup[] Groups, int Skipped)> CompareSimilarAsync(string device, IReadOnlyList<PhotoRating> photos,
+        Action<WorkerEvent> progress, CancellationToken cancellationToken)
+    {
+        var request = JsonSerializer.Serialize(new { operation = "review", device, photos }, Json);
+        var result = await RunAsync(request, progress, cancellationToken);
+        return (result.ReviewGroups ?? throw new InvalidOperationException("推理进程未返回相似照片组。"), result.Skipped);
+    }
+
+    private async Task<WorkerEvent> RunAsync(
         string request, Action<WorkerEvent> progress, CancellationToken cancellationToken)
     {
         var start = MakeStartInfo(package.Worker, package.Checkpoint);
@@ -35,7 +49,7 @@ internal sealed class FgaWorker(PackageLayout package)
         using var registration = cancellationToken.Register(() => Stop(process));
         var errorTask = process.StandardError.ReadToEndAsync();
         var writeTask = SendRequestAsync(process, request, cancellationToken);
-        RankRow[]? rows = null;
+        WorkerEvent? result = null;
         string? error = null;
 
         try
@@ -50,7 +64,7 @@ internal sealed class FgaWorker(PackageLayout package)
                     continue;
 
                 if (message.Type == "result")
-                    rows = message.Rows;
+                    result = message;
                 else if (message.Type == "error")
                     error = message.Message;
                 progress(message);
@@ -58,10 +72,10 @@ internal sealed class FgaWorker(PackageLayout package)
 
             await process.WaitForExitAsync(cancellationToken);
             var diagnostics = await errorTask;
-            if (process.ExitCode != 0 || rows is null)
+            if (process.ExitCode != 0 || result is null)
                 throw new InvalidOperationException(error ?? GetLastDiagnostic(diagnostics));
             await writeTask;
-            return rows;
+            return result;
         }
         finally
         {

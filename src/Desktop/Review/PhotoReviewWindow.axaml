@@ -1,0 +1,96 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:review="using:Fgaesq.Desktop.Review"
+        x:Class="Fgaesq.Desktop.Review.PhotoReviewWindow"
+        Title="复核相似照片" Width="1140" Height="720" MinWidth="850" MinHeight="520"
+        WindowStartupLocation="CenterOwner" Background="#101719" Foreground="#E8F0EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#9FB1AE" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="18" RowSpacing="14">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="GroupTitle" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock x:Name="ReviewProgress" Classes="muted" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+        <Button x:Name="PreviousGroup" Content="上一组" Click="OnPrevious" />
+        <ComboBox x:Name="GroupPicker" MinWidth="128" SelectionChanged="OnGroupChanged"
+                  AutomationProperties.Name="相似照片组" />
+        <Button x:Name="NextGroup" Content="下一组" Click="OnNext" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="240,*,*" ColumnSpacing="10">
+      <Border Background="#182224" CornerRadius="10" Padding="10">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <TextBlock Text="勾选要保留的照片" FontWeight="SemiBold" />
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="KeepList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="review:ReviewPhotoChoice">
+                  <CheckBox IsChecked="{Binding IsKept, Mode=TwoWay}" HorizontalContentAlignment="Stretch"
+                            HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Path}">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding AiLabel}" Classes="muted" FontSize="12" />
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="1" Background="#182224" CornerRadius="10" Padding="8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <ComboBox x:Name="LeftPicker" HorizontalAlignment="Stretch" SelectionChanged="OnLeftChanged"
+                      AutomationProperties.Name="左侧照片" />
+            <Button Grid.Column="1" Content="原图" Click="OnOpenLeft" AutomationProperties.Name="打开左侧原图" />
+          </Grid>
+          <Border Grid.Row="1" Background="#0F1618" ClipToBounds="True" CornerRadius="6">
+            <Grid>
+              <TextBlock x:Name="LeftHint" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image x:Name="LeftImage" Stretch="Uniform" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="2" Background="#182224" CornerRadius="10" Padding="8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <ComboBox x:Name="RightPicker" HorizontalAlignment="Stretch" SelectionChanged="OnRightChanged"
+                      AutomationProperties.Name="右侧照片" />
+            <Button Grid.Column="1" Content="原图" Click="OnOpenRight" AutomationProperties.Name="打开右侧原图" />
+          </Grid>
+          <Border Grid.Row="1" Background="#0F1618" ClipToBounds="True" CornerRadius="6">
+            <Grid>
+              <TextBlock x:Name="RightHint" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image x:Name="RightImage" Stretch="Uniform" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <TextBlock x:Name="SaveStatus" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7">
+        <Button x:Name="CloseReview" Content="关闭" Click="OnClose" />
+        <Button x:Name="SaveSelection" Content="保存保留选择" Click="OnSave" FontWeight="SemiBold"
+                Background="#ACE2CA" Foreground="#112C20" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>
