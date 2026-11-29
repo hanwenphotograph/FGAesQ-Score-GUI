@@ -36,4 +36,5 @@ FGAesQ.cmd write-ratings "D:\Photos\Trip"
 
 - FGAesQ upstream [inference code](https://github.com/yzc-ippl/FG-IAA/tree/b41a5392800bc5f6c08b0d232192cbd03e49a6fe) and [checkpoint](https://huggingface.co/yzc002/FGAesQ/tree/75df5481b05bf6d086df017aa2fb04be00aa39f9).
 - The checkpoint SHA-256 is `7249cd7066aae7067258cc28d13fef1a369693e557c2fd9ac172edfaebd1af65`. The desktop worker initializes CLIP from the same checkpoint and needs no second model download.
-- To rebuild the portable package, put `exiftool.exe` and `exiftool_files` from the [ExifTool Windows distribution](https://exiftool.org/) in `runtime\exiftool` and retain its license files. With the bundled runtime and weights in place, run `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release`. The portable ZIP is written to `bin\Release-Archives`.
+- To rebuild the portable package, put `exiftool.exe` and `exiftool_files` from the [ExifTool Windows distribution](https://exiftool.org/) in `runtime\exiftool` and retain its license files. With the bundled runtime and weights in place, run `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release` from the project root.
+- Each release uses the default publish directory, `app`, and overwrites the installed version in place. The launchers use that installation, and the publish command writes the portable ZIP to `bin\Release-Archives`.

@@ -36,4 +36,5 @@ FGAesQ.cmd write-ratings "D:\照片\旅行"
 
 - FGAesQ 官方[推理代码](https://github.com/yzc-ippl/FG-IAA/tree/b41a5392800bc5f6c08b0d232192cbd03e49a6fe)和[模型权重](https://huggingface.co/yzc002/FGAesQ/tree/75df5481b05bf6d086df017aa2fb04be00aa39f9)。
 - 权重的 SHA-256 为 `7249cd7066aae7067258cc28d13fef1a369693e557c2fd9ac172edfaebd1af65`。桌面程序直接从该权重初始化其中的 CLIP 模型。
-- 重新打包时，请在 `runtime\exiftool` 放入 [ExifTool Windows 版](https://exiftool.org/)的 `exiftool.exe` 和 `exiftool_files`，并保留附带的许可证。运行时和模型文件就位后，在本目录运行 `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release`。便携 ZIP 输出至 `bin\Release-Archives`。
+- 重新打包时，请在 `runtime\exiftool` 放入 [ExifTool Windows 版](https://exiftool.org/)的 `exiftool.exe` 和 `exiftool_files`，并保留附带的许可证。运行时和模型文件就位后，在项目根目录运行 `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release`。
+- 每次发布都使用默认发布目录 `app`，原地覆盖已安装的旧版。启动脚本使用这个安装目录，发布命令会将便携 ZIP 输出到 `bin\Release-Archives`。
