@@ -15,6 +15,7 @@ public partial class PhotoReviewWindow : Window
     private CancellationTokenSource? measuringPhotos;
     private bool saving;
     private bool openingZoom;
+    private bool confirmingEmpty;
 
     public PhotoReviewWindow() => InitializeComponent();
 
@@ -38,12 +39,16 @@ public partial class PhotoReviewWindow : Window
         if (index < 0)
             return;
 
+        confirmingEmpty = false;
         var group = groups[index];
         if (!drafts.TryGetValue(group.Id, out var draft))
         {
             var kept = group.KeptPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo,
-                kept?.Contains(photo.Path) == true, UpdateControls)).ToArray();
+            var scores = group.Photos.Select(photo => photo.Score).OfType<double>().Where(double.IsFinite).DefaultIfEmpty().ToArray();
+            var minimum = scores.Min();
+            var maximum = scores.Max();
+            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo, group.Stars, minimum, maximum,
+                kept?.Contains(photo.Path) == true, OnChoiceChanged)).ToArray();
             drafts.Add(group.Id, draft);
         }
         choices = draft;
@@ -54,7 +59,18 @@ public partial class PhotoReviewWindow : Window
         ReviewScroll.Offset = default;
         _ = MeasurePhotosAsync(choices);
         GroupTitle.Text = $"{group.Stars} 星 · {group.Photos.Length} 张相似照片";
-        SaveStatus.Text = group.KeptPaths is null ? "" : $"此组已保存 {group.KeptPaths.Count} 张保留照片。";
+        SaveStatus.Text = group.KeptPaths switch
+        {
+            null => "",
+            { Count: 0 } => "此组已确认不保留照片。",
+            var kept => $"此组已保存 {kept.Count} 张保留照片。"
+        };
+        UpdateControls();
+    }
+
+    private void OnChoiceChanged()
+    {
+        confirmingEmpty = false;
         UpdateControls();
     }
 
@@ -67,16 +83,26 @@ public partial class PhotoReviewWindow : Window
         GroupPicker.IsEnabled = !saving;
         PhotoGrid.IsEnabled = !saving;
         CloseReview.IsEnabled = !saving;
-        SaveSelection.IsEnabled = !saving && choices.Any(photo => photo.IsKept);
+        SaveSelection.IsEnabled = !saving && index >= 0 && saveDecision is not null;
+        SaveSelection.Content = confirmingEmpty ? "确定不留任何?" : "已决定好";
+        SaveSelection.Classes.Set("confirm-empty", confirmingEmpty);
     }
 
     private async void OnSave(object? sender, RoutedEventArgs args)
     {
         var index = GroupPicker.SelectedIndex;
-        var kept = choices.Where(photo => photo.IsKept).Select(photo => photo.Path).ToArray();
-        if (index < 0 || kept.Length == 0 || saving || saveDecision is null)
+        if (index < 0 || saving || saveDecision is null)
             return;
 
+        var kept = choices.Where(photo => photo.IsKept).Select(photo => photo.Path).ToArray();
+        if (kept.Length == 0 && !confirmingEmpty)
+        {
+            confirmingEmpty = true;
+            UpdateControls();
+            return;
+        }
+
+        confirmingEmpty = false;
         var group = groups[index];
         saving = true;
         UpdateControls();

@@ -11,13 +11,13 @@ internal static class CliEntryPoint
 
         FGAesQ.cmd score <目录或照片>... [--mode single|series] [--device auto|cuda|cpu] [--rescore]
         FGAesQ.cmd status <目录或照片>...
-        FGAesQ.cmd review <目录或照片>... [--group 组号] [--keep 照片编号,照片编号]
+        FGAesQ.cmd review <目录或照片>... [--group 组号] [--keep 照片编号,照片编号|none]
         FGAesQ.cmd export <目录或照片>... --output <CSV 路径>
         FGAesQ.cmd write-ratings <目录或照片>...
 
         带空格的路径请加双引号。目录会递归扫描，后续命令请使用与评分时相同的输入范围。
         score 复用已保存的评分并完成相似分析。--rescore 重新评分并生成新复核结果。
-        review 用于查看相似组。使用 --group 和 --keep 保存指定组的保留选择。
+        review 用于查看相似组。使用 --group 和 --keep 保存指定组的保留选择。--keep none 表示全部不保留。
         write-ratings 将星级写入原片元数据。export 需要尚不存在的输出文件。
         所有命令均支持 --json。结果写入标准输出，进度和错误写入标准错误。
         """;

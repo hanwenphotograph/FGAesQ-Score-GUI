@@ -1,27 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:review="using:Fgaesq.Desktop.Review"
+             xmlns:zoom="using:Fgaesq.Desktop.Review.Zoom"
              x:Class="Fgaesq.Desktop.Review.ReviewPhotoCell" x:DataType="review:ReviewPhotoChoice">
-  <Border Background="#182224" BorderBrush="#2A3738" BorderThickness="1" CornerRadius="10" Padding="7"
+  <UserControl.Styles>
+    <Style Selector="Border.review-card">
+      <Setter Property="BorderBrush" Value="#2A3738" />
+    </Style>
+    <Style Selector="Border.review-card.kept">
+      <Setter Property="BorderBrush" Value="#ACE2CA" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border x:Name="PhotoCard" Classes="review-card" Classes.kept="{Binding #KeepPhoto.IsChecked}"
+          Background="#182224" BorderThickness="2" CornerRadius="10" Padding="6"
+          Tapped="OnCardTapped" DoubleTapped="OnCardTapped" ContextRequested="OnCardContextRequested"
           ToolTip.Tip="{Binding Path}">
     <Grid RowDefinitions="*,Auto" RowSpacing="5">
       <Border Background="#0F1618" ClipToBounds="True" CornerRadius="6">
         <Grid>
           <TextBlock x:Name="PreviewHint" Text="正在加载预览…" Foreground="#9FB1AE"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
-          <Image x:Name="PreviewImage" Stretch="Uniform" />
+          <zoom:PhotoViewport x:Name="PhotoPreview" />
         </Grid>
       </Border>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-        <StackPanel VerticalAlignment="Center" Spacing="1">
-          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding AiLabel}" Foreground="#9FB1AE" FontSize="11" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-        <CheckBox Grid.Column="1" Content="保留" IsChecked="{Binding IsKept, Mode=TwoWay}"
+      <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" RowSpacing="3">
+        <Grid Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="1" Text="{Binding AiRankLabel}" Foreground="#9FB1AE" FontSize="11"
+                     VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock x:Name="PhotoStars" Grid.Column="2" Text="{Binding StarsLabel}" Foreground="#E9C677"
+                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock x:Name="PhotoScore" Grid.Row="1" Text="{Binding AiScoreLabel}" Foreground="{Binding ScoreBrush}"
+                   FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="AI 组内评分"
+                   TextTrimming="CharacterEllipsis" />
+        <CheckBox x:Name="KeepPhoto" Grid.Row="1" Grid.Column="1" Content="保留" IsChecked="{Binding IsKept, Mode=TwoWay}"
                   VerticalAlignment="Center" />
-        <Button x:Name="ZoomButton" Grid.Column="2" Width="34" Height="34" Padding="8"
+        <Button x:Name="ZoomButton" Grid.Row="1" Grid.Column="2" Width="34" Height="34" Padding="8"
                 IsEnabled="False" Click="OnZoom" VerticalAlignment="Center"
-                AutomationProperties.Name="放大查看" ToolTip.Tip="放大查看">
+                AutomationProperties.Name="放大查看" ToolTip.Tip="放大查看（右键）">
           <Path Width="17" Height="17" Stretch="Uniform" Stroke="#E8F0EF" StrokeThickness="1.8"
                 Data="M 16 10 A 6 6 0 1 1 4 10 A 6 6 0 0 1 16 10 Z M 14.5 14.5 L 21 21" />
         </Button>

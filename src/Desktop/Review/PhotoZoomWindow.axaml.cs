@@ -12,20 +12,9 @@ public partial class PhotoZoomWindow : Window
     {
         Title = $"放大查看 · {name}";
         PhotoName.Text = name;
-        FitImage.Source = bitmap;
-        ActualImage.Source = bitmap;
-        Closed += (_, _) =>
-        {
-            FitImage.Source = null;
-            ActualImage.Source = null;
-        };
+        Preview.Source = bitmap;
+        Closed += (_, _) => Preview.Source = null;
     }
 
-    private void OnZoomChanged(object? sender, RoutedEventArgs args)
-    {
-        if (ActualScroll is null || FitImage is null)
-            return;
-        ActualScroll.IsVisible = ActualSize.IsChecked == true;
-        FitImage.IsVisible = !ActualScroll.IsVisible;
-    }
+    private void OnActualSize(object? sender, RoutedEventArgs args) => Preview.ToggleActualSize();
 }

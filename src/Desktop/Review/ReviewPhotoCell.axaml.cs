@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using Fgaesq.Desktop.Inference;
 using Fgaesq.Desktop.Review.Imaging;
 
@@ -57,7 +60,7 @@ public partial class ReviewPhotoCell : UserControl
                     return;
                 }
                 frame = image;
-                PreviewImage.Source = bitmap;
+                PhotoPreview.Source = bitmap;
                 PreviewHint.IsVisible = false;
                 ZoomButton.IsEnabled = true;
             }
@@ -90,9 +93,9 @@ public partial class ReviewPhotoCell : UserControl
         loading?.Cancel();
         loading = null;
         frame = null;
-        if (PreviewImage.Source is Bitmap bitmap)
+        if (PhotoPreview.Source is Bitmap bitmap)
         {
-            PreviewImage.Source = null;
+            PhotoPreview.Source = null;
             bitmap.Dispose();
             PreviewHint.IsVisible = true;
             ZoomButton.IsEnabled = false;
@@ -103,5 +106,22 @@ public partial class ReviewPhotoCell : UserControl
     {
         if (choice is not null && frame is not null)
             zoom?.Invoke(choice, frame);
+    }
+
+    private void OnCardContextRequested(object? sender, ContextRequestedEventArgs args)
+    {
+        OnZoom(sender, args);
+        args.Handled = true;
+    }
+
+    private void OnCardTapped(object? sender, TappedEventArgs args)
+    {
+        if (choice is null || args.Source is not Visual source ||
+            source.GetSelfAndVisualAncestors().TakeWhile(visual => visual != this)
+                .Any(visual => visual is Button || (visual == PhotoPreview && PhotoPreview.WasPanning)))
+            return;
+
+        KeepPhoto.SetCurrentValue(ToggleButton.IsCheckedProperty, KeepPhoto.IsChecked != true);
+        args.Handled = true;
     }
 }

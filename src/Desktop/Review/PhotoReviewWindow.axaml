@@ -13,6 +13,18 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="#9FB1AE" />
     </Style>
+    <Style Selector="Button.review-decision">
+      <Setter Property="Background" Value="#ACE2CA" />
+      <Setter Property="Foreground" Value="#112C20" />
+    </Style>
+    <Style Selector="Button.review-decision.confirm-empty">
+      <Setter Property="Background" Value="#AE333B" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.review-decision.confirm-empty:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#C03B45" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,*,Auto" Margin="18" RowSpacing="14">
@@ -39,8 +51,8 @@
       <TextBlock x:Name="SaveStatus" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7">
         <Button x:Name="CloseReview" Content="关闭" Click="OnClose" />
-        <Button x:Name="SaveSelection" Content="保存保留选择" Click="OnSave" FontWeight="SemiBold"
-                Background="#ACE2CA" Foreground="#112C20" />
+        <Button x:Name="SaveSelection" Classes="review-decision" Content="已决定好" Click="OnSave"
+                FontWeight="SemiBold" />
       </StackPanel>
     </Grid>
   </Grid>

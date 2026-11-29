@@ -75,7 +75,7 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
             var decisionId = group.First().Candidate.DecisionId;
             reviews.Add(new(group.Key, stars, photos)
             {
-                KeptPaths = kept.Length > 0 && decisionId.HasValue &&
+                KeptPaths = decisionId.HasValue &&
                     group.All(item => item.Candidate.Keep.HasValue && item.Candidate.DecisionId == decisionId) ? kept : null
             });
         }

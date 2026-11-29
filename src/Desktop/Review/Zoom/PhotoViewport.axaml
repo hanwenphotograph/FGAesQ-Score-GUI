@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Fgaesq.Desktop.Review.Zoom.PhotoViewport">
+  <Grid x:Name="Surface" Background="Transparent" ClipToBounds="True" PointerWheelChanged="OnWheel"
+        PointerPressed="OnPressed" PointerMoved="OnMoved" PointerReleased="OnReleased"
+        SizeChanged="OnResized">
+    <Image x:Name="Photo" Stretch="Uniform" RenderTransformOrigin="0%,0%" />
+    <Button x:Name="RestorePhoto" Content="复原" IsVisible="False" Click="OnRestore"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Padding="10,5"
+            Background="#E3263334" Foreground="#E8F0EF" AutomationProperties.Name="复原缩放" />
+  </Grid>
+</UserControl>

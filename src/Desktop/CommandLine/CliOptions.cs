@@ -57,7 +57,8 @@ internal sealed record CliOptions(string Command, string[] Paths, string? Mode, 
                     group = ReadNumber(ReadValue(args, ref index), argument);
                     break;
                 case "--keep" when command == "review":
-                    keep = ReadValue(args, ref index).Split(',')
+                    var selection = ReadValue(args, ref index);
+                    keep = selection.Equals("none", StringComparison.OrdinalIgnoreCase) ? [] : selection.Split(',')
                         .Select(value => ReadNumber(value.Trim(), argument)).Distinct().ToArray();
                     break;
                 case "--output" when command == "export":

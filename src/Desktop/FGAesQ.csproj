@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FGAesQ</AssemblyName>
     <Product>FGAesQ Photo Ranker</Product>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <ApplicationIcon>Assets\FGAesQ.ico</ApplicationIcon>
     <PublishDir>$(MSBuildProjectDirectory)\..\..\app\</PublishDir>
     <DebugType>embedded</DebugType>

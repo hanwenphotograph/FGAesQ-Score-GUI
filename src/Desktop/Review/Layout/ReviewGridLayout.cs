@@ -3,7 +3,7 @@ namespace Fgaesq.Desktop.Review.Layout;
 internal readonly record struct ReviewGridLayout(int Columns, int VisibleRows, double CellWidth, double CellHeight)
 {
     public const double Gap = 10;
-    private const double TileChrome = 56;
+    private const double TileChrome = 76;
 
     public static ReviewGridLayout Choose(IReadOnlyList<double> aspects, double width, double height)
     {
@@ -18,7 +18,7 @@ internal readonly record struct ReviewGridLayout(int Columns, int VisibleRows, d
         for (var columns = 1; columns <= visibleLimit; columns++)
         {
             var cellWidth = (width - Gap * (columns - 1)) / columns;
-            if (columns > 1 && cellWidth < 145)
+            if (columns > 1 && cellWidth < 172)
                 break;
 
             for (var rows = 1; rows <= Math.Min((count + columns - 1) / columns, 6 / columns); rows++)
