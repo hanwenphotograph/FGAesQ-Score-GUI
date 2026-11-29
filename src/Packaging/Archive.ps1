@@ -13,8 +13,11 @@ $python = Get-ChildItem -LiteralPath $runtimeDirectory -Directory -Filter 'cpyth
         (Test-Path -LiteralPath (Join-Path $_.FullName 'python.exe') -PathType Leaf) } |
     Select-Object -First 1
 $weights = Join-Path $root 'models\FGAesQ.pt'
-if (-not $python -or -not (Test-Path -LiteralPath $weights -PathType Leaf)) {
-    throw 'The bundled Python runtime and FGAesQ checkpoint are required to archive a portable package.'
+$exifTool = Join-Path $runtimeDirectory 'exiftool'
+if (-not $python -or -not (Test-Path -LiteralPath $weights -PathType Leaf) -or
+    -not (Test-Path -LiteralPath (Join-Path $exifTool 'exiftool.exe') -PathType Leaf) -or
+    -not (Test-Path -LiteralPath (Join-Path $exifTool 'exiftool_files') -PathType Container)) {
+    throw 'The bundled Python runtime, FGAesQ checkpoint, and ExifTool are required to archive a portable package.'
 }
 
 New-Item -ItemType Directory -Path $archiveDirectory -Force | Out-Null
@@ -44,6 +47,7 @@ function Add-Tree([string]$path, [string]$prefix) {
 try {
     Add-Tree $publish 'app'
     Add-Tree $python.FullName "runtime/$($python.Name)"
+    Add-Tree $exifTool 'runtime/exiftool'
     Add-Tree (Join-Path $root 'src\Inference') 'src/Inference'
     Add-Tree (Join-Path $root 'src\Desktop') 'src/Desktop'
     Add-Tree (Join-Path $root 'src\Packaging') 'src/Packaging'

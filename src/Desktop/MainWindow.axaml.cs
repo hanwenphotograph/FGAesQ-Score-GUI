@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Metadata;
 
 namespace Fgaesq.Desktop;
 
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<PhotoGroup> groups = Array.Empty<PhotoGroup>();
     private IReadOnlyList<RankRow> ranked = Array.Empty<RankRow>();
     private readonly FgaWorker? worker;
+    private readonly PhotoRatingWriter? ratingWriter;
     private CancellationTokenSource? currentRank;
     private CancellationTokenSource? currentPreview;
     private Task activePreview = Task.CompletedTask;
@@ -27,7 +29,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         try
         {
-            worker = new FgaWorker(PackageLayout.Find());
+            var package = PackageLayout.Find();
+            worker = new FgaWorker(package);
+            var exifTool = Path.Combine(package.Root, "runtime", "exiftool", "exiftool.exe");
+            if (File.Exists(exifTool))
+                ratingWriter = new PhotoRatingWriter(exifTool);
+            else
+                ToolTip.SetTip(WriteRatings, "整合包内缺少 ExifTool，无法写入分级。");
         }
         catch (IOException error)
         {
@@ -100,7 +108,7 @@ public partial class MainWindow : Window
     {
         ranked = Array.Empty<RankRow>();
         ExportCsv.IsEnabled = false;
-        RenameScored.IsEnabled = false;
+        WriteRatings.IsEnabled = false;
         ToolTip.SetTip(StatusLabel, null);
         ResultsTitle.Text = "照片列表";
         PhotosList.ItemsSource = groups.SelectMany(group =>

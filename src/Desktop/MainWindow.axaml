@@ -40,7 +40,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Name="PickFiles" Content="选照片" Click="OnPickFiles" />
           <Button x:Name="PickFolders" Content="选文件夹" Click="OnPickFolders" />
-          <ComboBox x:Name="ModePicker" SelectedIndex="0" MinWidth="130"
+          <ComboBox x:Name="ModePicker" SelectedIndex="1" MinWidth="130"
                     SelectionChanged="OnModeChanged" AutomationProperties.Name="评分模式">
             <ComboBoxItem Content="同组比较" />
             <ComboBoxItem Content="独立评分" />
@@ -67,8 +67,8 @@
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="ResultsTitle" Text="照片列表" FontWeight="SemiBold" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-              <Button x:Name="RenameScored" Content="分数写入文件名" IsEnabled="False" Click="OnRenameScored"
-                      ToolTip.Tip="在原文件名末尾写入 FGAesQ 和分数" />
+              <Button x:Name="WriteRatings" Content="写入照片分级" IsEnabled="False" Click="OnWriteRatings"
+                      ToolTip.Tip="按本次分数范围等宽分档，将 1–5 星写入照片元数据" />
               <Button x:Name="ExportCsv" Content="导出 CSV" IsEnabled="False" Click="OnExport" />
             </StackPanel>
           </Grid>

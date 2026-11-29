@@ -64,11 +64,18 @@ public partial class MainWindow
         CancelRank.IsVisible = busy && canCancel;
         CancelRank.IsEnabled = busy && canCancel;
         ExportCsv.IsEnabled = !busy && ranked.Count > 0;
-        RenameScored.IsEnabled = ExportCsv.IsEnabled;
+        WriteRatings.IsEnabled = !busy && ratingWriter is not null && ranked.Any(row => double.IsFinite(row.Score));
         if (busy)
             StartRank.IsEnabled = false;
         else
             UpdateSelection();
+    }
+
+    private void ShowRankedPhotos()
+    {
+        var photos = ranked.Select(row => new DisplayPhoto(row.Group, row.Path, row.Rank, row.Score)).ToArray();
+        PhotosList.ItemsSource = photos;
+        PhotosList.SelectedIndex = photos.Length > 0 ? 0 : -1;
     }
 
     private void ShowProgress(WorkerEvent message)
