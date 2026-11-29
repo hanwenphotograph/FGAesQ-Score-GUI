@@ -24,7 +24,7 @@ public partial class MainWindow
             var result = await worker.RankAsync(request, ShowProgress, cancellation.Token);
             ranked = result.Rows;
             skipped = result.Skipped;
-            similarGroups = null;
+            SetSimilarGroups(null);
             scoresReady = true;
             ShowRankedPhotos();
             var warning = await Task.Run(() => activeWorkspace.SaveRanking(settings, ranked, skipped, stamps));

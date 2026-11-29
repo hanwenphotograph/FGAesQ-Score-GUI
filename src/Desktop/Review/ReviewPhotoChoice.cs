@@ -26,10 +26,10 @@ public sealed class ReviewPhotoChoice
         get => isKept;
         set
         {
+            if (isKept == value)
+                return;
             isKept = value;
             selectionChanged();
         }
     }
-
-    public override string ToString() => Name;
 }

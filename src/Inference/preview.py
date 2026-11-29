@@ -7,5 +7,10 @@ from photos import decode
 
 
 if __name__ == "__main__":
-    image = decode(sys.argv[1], 1440)
-    image.save(sys.stdout.buffer, format="JPEG", quality=88)
+    if sys.argv[1] == "--batch":
+        from preview_batch import preload
+
+        preload(sys.stdin, sys.stdout.buffer)
+    else:
+        image = decode(sys.argv[1], 1440)
+        image.save(sys.stdout.buffer, format="JPEG", quality=88)

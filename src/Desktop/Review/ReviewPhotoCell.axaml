@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:review="using:Fgaesq.Desktop.Review"
+             x:Class="Fgaesq.Desktop.Review.ReviewPhotoCell" x:DataType="review:ReviewPhotoChoice">
+  <Border Background="#182224" BorderBrush="#2A3738" BorderThickness="1" CornerRadius="10" Padding="7"
+          ToolTip.Tip="{Binding Path}">
+    <Grid RowDefinitions="*,Auto" RowSpacing="5">
+      <Border Background="#0F1618" ClipToBounds="True" CornerRadius="6">
+        <Grid>
+          <TextBlock x:Name="PreviewHint" Text="正在加载预览…" Foreground="#9FB1AE"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Image x:Name="PreviewImage" Stretch="Uniform" />
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <StackPanel VerticalAlignment="Center" Spacing="1">
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding AiLabel}" Foreground="#9FB1AE" FontSize="11" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <CheckBox Grid.Column="1" Content="保留" IsChecked="{Binding IsKept, Mode=TwoWay}"
+                  VerticalAlignment="Center" />
+        <Button x:Name="ZoomButton" Grid.Column="2" Width="34" Height="34" Padding="8"
+                IsEnabled="False" Click="OnZoom" VerticalAlignment="Center"
+                AutomationProperties.Name="放大查看" ToolTip.Tip="放大查看">
+          <Path Width="17" Height="17" Stretch="Uniform" Stroke="#E8F0EF" StrokeThickness="1.8"
+                Data="M 16 10 A 6 6 0 1 1 4 10 A 6 6 0 0 1 16 10 Z M 14.5 14.5 L 21 21" />
+        </Button>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

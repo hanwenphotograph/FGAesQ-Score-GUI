@@ -48,7 +48,7 @@ public partial class MainWindow
         if (workspace?.Results is { } saved && saved.Mode == CurrentSettings.Mode)
         {
             ranked = saved.Rows;
-            similarGroups = saved.Reviews;
+            SetSimilarGroups(saved.Reviews);
             skipped = saved.Skipped;
             similaritySkipped = saved.SimilaritySkipped;
             ToolTip.SetTip(StatusLabel, null);

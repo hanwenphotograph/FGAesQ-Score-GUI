@@ -16,7 +16,7 @@ internal sealed record WorkerEvent(
     string Type, string? Message, long Completed, long Total, RankRow[]? Rows,
     SimilarPhotoGroup[]? ReviewGroups, int Skipped);
 
-internal sealed class FgaWorker(PackageLayout package)
+internal sealed partial class FgaWorker(PackageLayout package)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

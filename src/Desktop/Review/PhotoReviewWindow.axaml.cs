@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Review.Imaging;
 
 namespace Fgaesq.Desktop.Review;
 
@@ -9,27 +9,23 @@ public partial class PhotoReviewWindow : Window
 {
     private readonly SimilarPhotoGroup[] groups = [];
     private readonly Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>>? saveDecision;
-    private readonly ReviewPreview? leftPreview;
-    private readonly ReviewPreview? rightPreview;
+    private readonly ReviewImageCache? images;
     private readonly Dictionary<int, ReviewPhotoChoice[]> drafts = new();
     private ReviewPhotoChoice[] choices = [];
+    private CancellationTokenSource? measuringPhotos;
     private bool saving;
+    private bool openingZoom;
 
     public PhotoReviewWindow() => InitializeComponent();
 
-    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, FgaWorker? worker,
+    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, ReviewImageCache? images,
         Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>> saveDecision) : this()
     {
         this.groups = groups;
+        this.images = images;
         this.saveDecision = saveDecision;
-        leftPreview = new(worker, LeftImage, LeftHint);
-        rightPreview = new(worker, RightImage, RightHint);
         Closing += (_, args) => args.Cancel = saving;
-        Closed += (_, _) =>
-        {
-            leftPreview.Dispose();
-            rightPreview.Dispose();
-        };
+        Closed += (_, _) => measuringPhotos?.Cancel();
         GroupPicker.ItemsSource = groups.Select((group, index) => $"第 {index + 1} 组 · {group.Stars} 星").ToArray();
         GroupPicker.SelectedIndex = Math.Max(0, Array.FindIndex(groups, group => group.KeptPaths is null));
     }
@@ -51,11 +47,12 @@ public partial class PhotoReviewWindow : Window
             drafts.Add(group.Id, draft);
         }
         choices = draft;
-        KeepList.ItemsSource = choices;
-        LeftPicker.ItemsSource = choices;
-        RightPicker.ItemsSource = choices;
-        LeftPicker.SelectedIndex = 0;
-        RightPicker.SelectedIndex = 1;
+        PhotoGrid.Children.Clear();
+        PhotoGrid.SetAspects(Enumerable.Repeat(1.5, choices.Length).ToArray());
+        foreach (var choice in choices)
+            PhotoGrid.Children.Add(new ReviewPhotoCell(choice, images, OpenZoom));
+        ReviewScroll.Offset = default;
+        _ = MeasurePhotosAsync(choices);
         GroupTitle.Text = $"{group.Stars} 星 · {group.Photos.Length} 张相似照片";
         SaveStatus.Text = group.KeptPaths is null ? "" : $"此组已保存 {group.KeptPaths.Count} 张保留照片。";
         UpdateControls();
@@ -68,7 +65,7 @@ public partial class PhotoReviewWindow : Window
         PreviousGroup.IsEnabled = !saving && index > 0;
         NextGroup.IsEnabled = !saving && index + 1 < groups.Length;
         GroupPicker.IsEnabled = !saving;
-        KeepList.IsEnabled = !saving;
+        PhotoGrid.IsEnabled = !saving;
         CloseReview.IsEnabled = !saving;
         SaveSelection.IsEnabled = !saving && choices.Any(photo => photo.IsKept);
     }
@@ -118,26 +115,44 @@ public partial class PhotoReviewWindow : Window
     private void OnNext(object? sender, RoutedEventArgs args) => GroupPicker.SelectedIndex++;
     private void OnClose(object? sender, RoutedEventArgs args) => Close();
 
-    private async void OnLeftChanged(object? sender, SelectionChangedEventArgs args)
-    {
-        if (leftPreview is not null)
-            await leftPreview.ShowAsync((LeftPicker.SelectedItem as ReviewPhotoChoice)?.Path);
-    }
+    private void OnReviewSizeChanged(object? sender, SizeChangedEventArgs args) =>
+        PhotoGrid?.SetViewportHeight(args.NewSize.Height);
 
-    private async void OnRightChanged(object? sender, SelectionChangedEventArgs args)
+    private async Task MeasurePhotosAsync(ReviewPhotoChoice[] photos)
     {
-        if (rightPreview is not null)
-            await rightPreview.ShowAsync((RightPicker.SelectedItem as ReviewPhotoChoice)?.Path);
-    }
-
-    private void OnOpenLeft(object? sender, RoutedEventArgs args) => OpenOriginal(LeftPicker);
-    private void OnOpenRight(object? sender, RoutedEventArgs args) => OpenOriginal(RightPicker);
-
-    private void OpenOriginal(ComboBox picker)
-    {
-        if (picker.SelectedItem is not ReviewPhotoChoice photo)
+        measuringPhotos?.Cancel();
+        if (images is null)
             return;
-        try { Process.Start(new ProcessStartInfo(photo.Path) { UseShellExecute = true }); }
-        catch (Exception error) { SaveStatus.Text = error.Message; }
+
+        using var request = new CancellationTokenSource();
+        measuringPhotos = request;
+        try
+        {
+            var frames = await Task.WhenAll(photos.Select(photo => images.GetAsync(photo.Path, request.Token)));
+            if (!request.IsCancellationRequested)
+                PhotoGrid.SetAspects(frames.Select(frame => frame is null ? 1.5 : (double)frame.Width / frame.Height).ToArray());
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (measuringPhotos == request)
+                measuringPhotos = null;
+        }
+    }
+
+    private async void OpenZoom(ReviewPhotoChoice choice, PreviewFrame frame)
+    {
+        if (openingZoom)
+            return;
+
+        openingZoom = true;
+        try
+        {
+            using var bitmap = await Task.Run(() => ReviewImageCache.Decode(frame, Math.Max(frame.Width, frame.Height)));
+            if (IsVisible)
+                await new PhotoZoomWindow(choice.Name, bitmap).ShowDialog(this);
+        }
+        catch (Exception error) { SaveStatus.Text = $"无法放大照片 · {error.Message}"; }
+        finally { openingZoom = false; }
     }
 }

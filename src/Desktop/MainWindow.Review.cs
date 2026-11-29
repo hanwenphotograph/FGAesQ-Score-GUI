@@ -1,11 +1,13 @@
 using Avalonia.Interactivity;
 using Fgaesq.Desktop.Review;
+using Fgaesq.Desktop.Review.Imaging;
 
 namespace Fgaesq.Desktop;
 
 public partial class MainWindow
 {
     private SimilarPhotoGroup[]? similarGroups;
+    private ReviewImageCache? reviewImages;
     private int similaritySkipped;
 
     private async void OnReviewSimilar(object? sender, RoutedEventArgs args)
@@ -33,7 +35,7 @@ public partial class MainWindow
         WorkProgress.IsIndeterminate = true;
         var result = await worker.CompareSimilarAsync(device, ranked, ShowProgress, cancellationToken);
 
-        similarGroups = result.Groups;
+        SetSimilarGroups(result.Groups);
         similaritySkipped = result.Skipped;
         var warning = await Task.Run(() => workspace.SaveSimilarity(result.Groups, result.Skipped));
         SetResultStatus("分析完成", warning);
@@ -41,12 +43,18 @@ public partial class MainWindow
 
     private async Task OpenReviewAsync()
     {
-        if (similarGroups is not { Length: > 0 } || workspace is not { } activeWorkspace || !IsVisible)
+        if (similarGroups is not { Length: > 0 } groups || workspace is not { } activeWorkspace || !IsVisible)
             return;
 
         try
         {
-            var dialog = new PhotoReviewWindow(similarGroups, worker,
+            if (reviewImages is null && worker is not null)
+            {
+                var first = Math.Max(0, Array.FindIndex(groups, group => group.KeptPaths is null));
+                reviewImages = new ReviewImageCache(worker, groups.Skip(first).Concat(groups.Take(first).Reverse()));
+            }
+
+            var dialog = new PhotoReviewWindow(groups, reviewImages,
                 (group, kept) => Task.Run(() => activeWorkspace.SaveDecision(group, kept)));
             await dialog.ShowDialog(this);
             if (dialog.Changed)
@@ -59,6 +67,16 @@ public partial class MainWindow
         {
             SetWorkspaceStatus($"打开相似照片复核失败 · {error.Message}");
         }
+    }
+
+    private void SetSimilarGroups(SimilarPhotoGroup[]? groups)
+    {
+        if (groups == similarGroups)
+            return;
+
+        reviewImages?.Dispose();
+        reviewImages = null;
+        similarGroups = groups;
     }
 
     private Dictionary<string, string> ReviewLabels()

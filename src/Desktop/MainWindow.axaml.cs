@@ -46,6 +46,7 @@ public partial class MainWindow : Window
             currentRank?.Cancel();
             currentPreview?.Cancel();
             ClearPreview();
+            SetSimilarGroups(null);
         };
     }
 
@@ -97,7 +98,7 @@ public partial class MainWindow : Window
     private void ResetResults()
     {
         ranked = Array.Empty<RankRow>();
-        similarGroups = null;
+        SetSimilarGroups(null);
         ExportCsv.IsEnabled = false;
         WriteRatings.IsEnabled = false;
         ReviewSimilar.IsEnabled = false;

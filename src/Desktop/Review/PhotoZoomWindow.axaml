@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Fgaesq.Desktop.Review.PhotoZoomWindow"
+        Title="放大查看" Width="1280" Height="820" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterOwner" Background="#101719" Foreground="#E8F0EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Grid RowDefinitions="Auto,*" Margin="14" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock x:Name="PhotoName" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <ToggleButton x:Name="ActualSize" Grid.Column="1" Content="100%" ToolTip.Tip="切换照片预览的实际尺寸"
+                    IsCheckedChanged="OnZoomChanged" />
+    </Grid>
+    <Border Grid.Row="1" Background="#0B1112" CornerRadius="6" ClipToBounds="True">
+      <Grid>
+        <Image x:Name="FitImage" Stretch="Uniform" />
+        <ScrollViewer x:Name="ActualScroll" IsVisible="False" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto">
+          <Image x:Name="ActualImage" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
