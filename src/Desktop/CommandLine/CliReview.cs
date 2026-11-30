@@ -20,7 +20,7 @@ internal static class CliReview
 
         var display = groups.Select(Describe).ToArray();
         var text = options.Json ? "" : string.Join(Environment.NewLine, display.Select(Format));
-        CliCommands.Print(options, display, display.Length == 0 ? "没有同星级相似照片。" : text);
+        CliCommands.Print(options, display, display.Length == 0 ? "没有相似照片。" : text);
     }
 
     private static void Save(WorkspaceState workspace, SimilarPhotoGroup group, int[] keep)
@@ -36,24 +36,34 @@ internal static class CliReview
     private static GroupDetails Describe(SimilarPhotoGroup group)
     {
         var kept = group.KeptPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var previous = kept is null ? group.PreviousKeptPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
         var photos = group.Photos.Select((photo, index) =>
-            new PhotoDetails(index + 1, photo.Path, photo.Rank, photo.Score, kept?.Contains(photo.Path))).ToArray();
+            new PhotoDetails(index + 1, photo.Path, photo.Rank, photo.Score, kept?.Contains(photo.Path),
+                photo.Stars ?? group.Stars, previous?.Contains(photo.Path) == true ? true : null, photo.Variance)).ToArray();
         return new(group.Id, group.Stars, kept is not null, photos);
     }
 
     private static string Format(GroupDetails group)
     {
-        var lines = new List<string> { $"第 {group.Id} 组 · {group.Stars} 星 · {(group.Reviewed ? "已复核" : "待复核")}" };
+        var minimum = group.Photos.Min(photo => photo.Stars);
+        var stars = minimum == group.Stars ? $"{group.Stars} 星" : $"{minimum}–{group.Stars} 星";
+        var lines = new List<string> { $"第 {group.Id} 组 · {stars} · {(group.Reviewed ? "已复核" : "待复核")}" };
         foreach (var photo in group.Photos)
         {
             var score = photo.AiScore?.ToString("0.0000", CultureInfo.InvariantCulture);
             var ai = photo.AiRank is { } rank ? $"AI 第 {rank} 名 · {score}" : "AI 评分不可用";
-            var decision = photo.Kept switch { true => " · 保留", false => " · 未选作保留", null => "" };
-            lines.Add($"  {photo.Index}. {photo.Path} · {ai}{decision}");
+            var decision = photo.Kept switch
+            {
+                true => " · 保留",
+                false => " · 未选作保留",
+                null => photo.PreviouslyKept == true ? " · 上次保留" : ""
+            };
+            lines.Add($"  {photo.Index}. {photo.Path} · {photo.Stars} 星 · {ai}{decision}");
         }
         return string.Join(Environment.NewLine, lines);
     }
 
     private sealed record GroupDetails(int Id, int Stars, bool Reviewed, PhotoDetails[] Photos);
-    private sealed record PhotoDetails(int Index, string Path, int? AiRank, double? AiScore, bool? Kept);
+    private sealed record PhotoDetails(int Index, string Path, int? AiRank, double? AiScore, bool? Kept,
+        int Stars, bool? PreviouslyKept, double? Variance);
 }

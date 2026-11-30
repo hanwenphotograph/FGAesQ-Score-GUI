@@ -20,14 +20,14 @@ public partial class MainWindow
         try
         {
             var stamps = await Task.Run(activeWorkspace.Capture, cancellation.Token);
-            var request = new RankRequest(settings.Mode, settings.Device, groups);
+            var request = new RankRequest(settings.Mode, settings.Device, groups, settings.RatingPasses);
             var result = await worker.RankAsync(request, ShowProgress, cancellation.Token);
             ranked = result.Rows;
             skipped = result.Skipped;
             SetSimilarGroups(null);
             scoresReady = true;
-            ShowRankedPhotos();
             var warning = await Task.Run(() => activeWorkspace.SaveRanking(settings, ranked, skipped, stamps));
+            ShowRankedPhotos();
             stateWarning = warning;
             SetResultStatus("评分完成");
             await CompareSimilarAsync(settings.Device, cancellation.Token);
@@ -71,8 +71,10 @@ public partial class MainWindow
     {
         PickFiles.IsEnabled = !busy;
         PickFolders.IsEnabled = !busy;
+        WorkspaceHistoryButton.IsEnabled = !busy;
         ModePicker.IsEnabled = !busy;
         DevicePicker.IsEnabled = !busy;
+        RatingPassesPicker.IsEnabled = !busy;
         CancelRank.IsVisible = busy && canCancel;
         CancelRank.IsEnabled = busy && canCancel;
         UpdateResultActions(busy);
@@ -85,17 +87,21 @@ public partial class MainWindow
     private void UpdateResultActions(bool busy = false)
     {
         ExportCsv.IsEnabled = !busy && ranked.Count > 0;
-        WriteRatings.IsEnabled = !busy && ratingWriter is not null && ranked.Any(row => double.IsFinite(row.Score));
+        var hasRatings = !busy && ranked.Any(row => double.IsFinite(row.Score));
+        WriteRatings.IsEnabled = hasRatings && ratingWriter is not null;
+        ConditionalCleanup.IsEnabled = hasRatings && OperatingSystem.IsWindows();
         ReviewSimilar.IsEnabled = !busy && (similarGroups is { Length: > 0 } ||
-            (similarGroups is null && worker is not null && ranked.Count > 1));
+            (worker is not null && ranked.Count > 1 &&
+                (similarGroups is null || workspace?.Results?.NeedsSimilarityRefresh == true)));
     }
 
     private void ShowRankedPhotos()
     {
+        UpdateRatingCount();
         var selected = (PhotosList.SelectedItem as DisplayPhoto)?.Path;
         var decisions = ReviewLabels();
         var photos = ranked.Select(row => new DisplayPhoto(row.Group, row.Path, row.Rank, row.Score,
-            decisions.GetValueOrDefault(row.Path))).ToArray();
+            decisions.GetValueOrDefault(row.Path), row.Variance)).ToArray();
         ResultsTitle.Text = SeriesMode ? "分组排序结果" : "独立评分结果";
         PhotosList.ItemsSource = photos;
         PhotosList.SelectedIndex = photos.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(photos,

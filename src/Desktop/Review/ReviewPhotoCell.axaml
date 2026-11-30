@@ -8,7 +8,7 @@
       <Setter Property="BorderBrush" Value="#2A3738" />
     </Style>
     <Style Selector="Border.review-card.kept">
-      <Setter Property="BorderBrush" Value="#ACE2CA" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PhotoAccentBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -33,9 +33,12 @@
         </Grid>
         <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="8" VerticalAlignment="Center">
           <TextBlock x:Name="PhotoStars" Text="{Binding StarsLabel}" Foreground="#E9C677" FontSize="13"
-                     FontWeight="SemiBold" VerticalAlignment="Center" />
+                     FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="按本次导入批次的初评分数换算星级" />
           <TextBlock x:Name="PhotoScore" Text="{Binding AiScoreLabel}" Foreground="{Binding ScoreBrush}"
-                     FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="AI 组内评分" />
+                     FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                     ToolTip.Tip="数字为相似组逐对比较得分，颜色按初评分在整个工作区中的分位显示" />
+          <TextBlock Text="⚠" Foreground="#FFC875" FontSize="14" VerticalAlignment="Center" IsVisible="{Binding HasScoreWarning}"
+                     ToolTip.Tip="{Binding ScoreWarning}" AutomationProperties.Name="{Binding ScoreWarning}" />
         </WrapPanel>
         <CheckBox x:Name="KeepPhoto" Grid.Row="1" Grid.Column="1" Content="保留" IsChecked="{Binding IsKept, Mode=TwoWay}"
                   VerticalAlignment="Center" />

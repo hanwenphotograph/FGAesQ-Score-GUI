@@ -1,5 +1,7 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Fgaesq.Desktop.Inference;
 using Fgaesq.Desktop.Review.Imaging;
 
@@ -10,6 +12,7 @@ public partial class PhotoReviewWindow : Window
     private readonly SimilarPhotoGroup[] groups = [];
     private readonly Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>>? saveDecision;
     private readonly ReviewImageCache? images;
+    private readonly IReadOnlyDictionary<string, IBrush> scoreColors = new Dictionary<string, IBrush>();
     private readonly Dictionary<int, ReviewPhotoChoice[]> drafts = new();
     private ReviewPhotoChoice[] choices = [];
     private CancellationTokenSource? measuringPhotos;
@@ -19,19 +22,28 @@ public partial class PhotoReviewWindow : Window
 
     public PhotoReviewWindow() => InitializeComponent();
 
-    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, ReviewImageCache? images,
+    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, IReadOnlyList<RankRow> workspaceRows, ReviewImageCache? images,
         Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>> saveDecision) : this()
     {
         this.groups = groups;
         this.images = images;
         this.saveDecision = saveDecision;
+        scoreColors = ReviewScoreColors.Sample(workspaceRows);
         Closing += (_, args) => args.Cancel = saving;
         Closed += (_, _) => measuringPhotos?.Cancel();
-        GroupPicker.ItemsSource = groups.Select((group, index) => $"第 {index + 1} 组 · {group.Stars} 星").ToArray();
+        GroupPicker.ItemsSource = groups.Select((group, index) =>
+        {
+            var item = new ComboBoxItem { Content = $"第 {index + 1} 组 · {group.StarsLabel}" };
+            item.Classes.Set("reviewed", group.KeptPaths is not null);
+            if (group.KeptPaths is not null)
+                AutomationProperties.SetHelpText(item, "已复核");
+            return item;
+        }).ToArray();
         GroupPicker.SelectedIndex = Math.Max(0, Array.FindIndex(groups, group => group.KeptPaths is null));
     }
 
     internal bool Changed { get; private set; }
+    internal event Action? DecisionSaved;
 
     private void OnGroupChanged(object? sender, SelectionChangedEventArgs args)
     {
@@ -43,10 +55,10 @@ public partial class PhotoReviewWindow : Window
         var group = groups[index];
         if (!drafts.TryGetValue(group.Id, out var draft))
         {
-            var kept = group.KeptPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var colors = ReviewScoreColors.Sample(group.Photos);
-            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo, group.Stars,
-                photo.Score is { } score ? colors.GetValueOrDefault(score, ReviewScoreColors.Neutral) : ReviewScoreColors.Neutral,
+            var kept = (group.KeptPaths ?? group.PreviousKeptPaths)?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            draft = group.Photos.Select(photo => new ReviewPhotoChoice(photo, photo.Stars ?? group.Stars,
+                photo.Score is { } score && double.IsFinite(score)
+                    ? scoreColors.GetValueOrDefault(photo.Path, ReviewScoreColors.Neutral) : ReviewScoreColors.Neutral,
                 kept?.Contains(photo.Path) == true, OnChoiceChanged)).ToArray();
             drafts.Add(group.Id, draft);
         }
@@ -57,10 +69,10 @@ public partial class PhotoReviewWindow : Window
             PhotoGrid.Children.Add(new ReviewPhotoCell(choice, images, OpenZoom));
         ReviewScroll.Offset = default;
         _ = MeasurePhotosAsync(choices);
-        GroupTitle.Text = $"{group.Stars} 星 · {group.Photos.Length} 张相似照片";
+        GroupTitle.Text = $"{group.StarsLabel} · {group.Photos.Length} 张相似照片";
         SaveStatus.Text = group.KeptPaths switch
         {
-            null => "",
+            null => group.PreviousKeptPaths is null ? "" : "此组分组有变动，已载入之前的保留选择。",
             { Count: 0 } => "此组已确认不保留照片。",
             var kept => $"此组已保存 {kept.Count} 张保留照片。"
         };
@@ -116,7 +128,11 @@ public partial class PhotoReviewWindow : Window
             }
 
             group.KeptPaths = kept;
+            var item = (ComboBoxItem)GroupPicker.Items[index]!;
+            item.Classes.Set("reviewed", true);
+            AutomationProperties.SetHelpText(item, "已复核");
             Changed = true;
+            DecisionSaved?.Invoke();
             var next = Array.FindIndex(groups, index + 1, candidate => candidate.KeptPaths is null);
             if (next < 0)
                 next = Array.FindIndex(groups, 0, index, candidate => candidate.KeptPaths is null);

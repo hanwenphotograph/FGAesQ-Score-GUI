@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Fgaesq.Desktop.Inference;
-using Fgaesq.Desktop.Metadata;
 
 namespace Fgaesq.Desktop;
 
@@ -12,7 +11,7 @@ public partial class MainWindow
         if (!WriteRatings.IsEnabled || ratingWriter is null || workspace is not { } activeWorkspace)
             return;
 
-        var photos = PhotoRatingScale.FromRows(ranked);
+        var photos = activeWorkspace.Results?.GetRatings() ?? [];
         if (photos.Length == 0)
             return;
 

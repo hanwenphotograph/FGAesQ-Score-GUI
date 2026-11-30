@@ -1,10 +1,8 @@
-using System.Text.Json;
 using Fgaesq.Desktop.Inference;
-using Fgaesq.Desktop.Review;
 
 namespace Fgaesq.Desktop.Workspace;
 
-internal sealed class WorkspaceState
+internal sealed partial class WorkspaceState
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private readonly DirectoryEntry[] directories;
@@ -22,21 +20,28 @@ internal sealed class WorkspaceState
     public WorkspaceResults? Results { get; private set; }
 
     public static (WorkspaceState State, string? Warning) Open(IEnumerable<string> roots,
-        IReadOnlyList<PhotoGroup> groups, WorkspaceSettings defaults)
+        IReadOnlyList<PhotoGroup> groups, WorkspaceSettings defaults, IReadOnlySet<string>? requiredConfigs = null)
     {
         var photosByDirectory = groups.SelectMany((group, index) => group.Paths.Select(path =>
                 new WorkspacePhoto(path, group.Name, index, group.Paths[0])))
             .DistinctBy(photo => photo.Path, Paths)
             .ToLookup(photo => Path.GetDirectoryName(photo.Path)!, Paths);
         var rootsByPath = roots.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
-        var directories = rootsByPath.Concat(photosByDirectory.Select(group => group.Key)).Distinct(Paths)
+        var directories = rootsByPath.Concat(photosByDirectory.Select(group => group.Key))
+            .Concat(requiredConfigs is null ? [] : requiredConfigs).Distinct(Paths)
             .Select(path => new DirectoryEntry(path, photosByDirectory[path].ToArray())).ToArray();
 
         var failures = new List<string>();
         foreach (var directory in directories)
         {
+            if (requiredConfigs?.Contains(directory.Path) == true)
+            {
+                directory.Config = directory.SavedConfig = DirectoryStateFile.ReadRequired(directory.Path);
+                continue;
+            }
+
             try { directory.Config = directory.SavedConfig = DirectoryStateFile.Read(directory.Path); }
-            catch (Exception error) when (IsStateError(error))
+            catch (Exception error) when (DirectoryStateFile.IsStateError(error))
             {
                 directory.Writable = false;
                 failures.Add($"{directory.Path}（{error.Message}）");
@@ -48,7 +53,7 @@ internal sealed class WorkspaceState
         {
             directory.Config = DirectoryStateFile.Create(workspace.Settings);
             try { directory.Config = directory.SavedConfig = DirectoryStateFile.Write(directory.Path, directory.Config, null); }
-            catch (Exception error) when (IsStateError(error))
+            catch (Exception error) when (DirectoryStateFile.IsStateError(error))
             {
                 failures.Add($"{directory.Path}（{error.Message}）");
             }
@@ -78,52 +83,21 @@ internal sealed class WorkspaceState
         var directoryCount = directories.Count(directory => directory.Photos.Length > 0);
         foreach (var directory in directories)
         {
+            var previous = directory.SavedConfig?.Run?.Photos.ToLookup(photo => photo.Name, Paths);
             var photos = directory.Photos.Select(photo =>
             {
                 ranks.TryGetValue(photo.Path, out var row);
-                return new SavedPhoto(Path.GetFileName(photo.Path), stamps[photo.Path],
-                    settings.Mode == "series" ? photo.SeriesKey : null, row?.Rank, row?.Score);
+                var name = Path.GetFileName(photo.Path);
+                var stamp = stamps[photo.Path];
+                var old = stamp is null ? null : previous?[name].FirstOrDefault(saved => saved.Stamp == stamp);
+                return new SavedPhoto(name, stamp, settings.Mode == "series" ? photo.SeriesKey : null, row?.Rank, row?.Score,
+                    old?.Candidate, old?.PreviousKeep, row?.Variance);
             }).ToArray();
-            var run = photos.Length > 0 ? new SavedRun(id, settings.Mode, directoryCount, photos) : null;
+            var run = photos.Length > 0 ? new SavedRun(id, settings.Mode, directoryCount, photos, RatingPasses: settings.RatingPasses) : null;
             directory.Config = DirectoryStateFile.Create(settings) with { Run = run };
         }
-        Results = new(settings.Mode, rows.ToArray(), skipped);
+        Results = new(settings.Mode, rows.ToArray(), skipped) { RatingPasses = settings.RatingPasses };
         return Save(directories);
-    }
-
-    public string? SaveSimilarity(SimilarPhotoGroup[] reviews, int skipped)
-    {
-        if (Results is null)
-            return null;
-
-        var candidates = reviews.SelectMany(group => group.Photos.Select(photo => (group, photo)))
-            .ToDictionary(item => item.photo.Path, item =>
-                new SavedCandidate(item.group.Id, item.group.Stars, item.photo.Rank, item.photo.Score), Paths);
-        var active = directories.Where(directory => directory.Config?.Run is not null).ToArray();
-        foreach (var directory in active)
-        {
-            var run = directory.Config!.Run!;
-            var photos = run.Photos.Select(photo => photo with
-            {
-                Candidate = candidates.GetValueOrDefault(Path.Combine(directory.Path, photo.Name))
-            }).ToArray();
-            directory.Config = directory.Config with
-            {
-                Run = run with { Photos = photos, SimilarityComplete = true, SimilaritySkipped = skipped }
-            };
-        }
-        Results = Results with { Reviews = reviews, SimilaritySkipped = skipped };
-        return Save(active);
-    }
-
-    public string? SaveDecision(SimilarPhotoGroup group, IReadOnlyList<string> keptPaths)
-    {
-        var kept = keptPaths.ToHashSet(Paths);
-        var decisionId = Guid.NewGuid();
-        var touched = UpdatePhotos((path, photo) => photo.Candidate is { } candidate && candidate.Group == group.Id
-            ? photo with { Candidate = candidate with { Keep = kept.Contains(path), DecisionId = decisionId } }
-            : photo);
-        return Save(touched);
     }
 
     public string? RefreshMetadata(IReadOnlyDictionary<string, FileStamp?> before, IEnumerable<string> writtenPaths)
@@ -171,7 +145,7 @@ internal sealed class WorkspaceState
                     throw new IOException("现有配置无法读取，不能更新");
                 directory.Config = directory.SavedConfig = DirectoryStateFile.Write(directory.Path, directory.Config!, directory.SavedConfig);
             }
-            catch (Exception error) when (IsStateError(error))
+            catch (Exception error) when (DirectoryStateFile.IsStateError(error))
             {
                 failures.Add($"{directory.Path}（{error.Message}）");
             }
@@ -179,16 +153,13 @@ internal sealed class WorkspaceState
         return Summarize(failures);
     }
 
-    private static bool IsStateError(Exception error) =>
-        error is IOException or UnauthorizedAccessException or JsonException;
-
     private static string? Summarize(List<string> failures) => failures.Count == 0 ? null :
         $"{failures.Count} 个工作目录的配置无法读取或保存 · {failures[0]}";
 
     private sealed class DirectoryEntry(string path, WorkspacePhoto[] photos)
     {
         public string Path { get; } = path;
-        public WorkspacePhoto[] Photos { get; } = photos;
+        public WorkspacePhoto[] Photos { get; set; } = photos;
         public DirectoryConfig? Config { get; set; }
         public DirectoryConfig? SavedConfig { get; set; }
         public bool Writable { get; set; } = true;

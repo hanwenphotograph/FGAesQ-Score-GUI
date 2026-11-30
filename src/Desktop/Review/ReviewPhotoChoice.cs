@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Media;
+using Fgaesq.Desktop.Inference;
 
 namespace Fgaesq.Desktop.Review;
 
@@ -26,6 +27,8 @@ public sealed class ReviewPhotoChoice
         ? score.ToString("0.0000", CultureInfo.InvariantCulture) : "—";
     public string StarsLabel { get; }
     public IBrush ScoreBrush { get; }
+    public string? ScoreWarning => RatingSampling.Warning(photo.Variance);
+    public bool HasScoreWarning => RatingSampling.HasWarning(photo.Variance);
 
     public bool IsKept
     {

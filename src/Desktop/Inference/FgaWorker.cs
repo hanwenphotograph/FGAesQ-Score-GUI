@@ -6,7 +6,7 @@ using Fgaesq.Desktop.Review;
 
 namespace Fgaesq.Desktop.Inference;
 
-public sealed record RankRow(string Group, int Rank, string Path, double Score)
+public sealed record RankRow(string Group, int Rank, string Path, double Score, double? Variance = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
     public string ScoreLabel => Score.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
@@ -31,16 +31,14 @@ internal sealed partial class FgaWorker(PackageLayout package)
         string request, Action<string> log, CancellationToken cancellationToken) =>
         RunAsync(request, message => log(JsonSerializer.Serialize(message, Json)), cancellationToken);
 
-    public async Task<(SimilarPhotoGroup[] Groups, int Skipped)> CompareSimilarAsync(string device, IEnumerable<RankRow> rows,
+    public async Task<(SimilarPhotoGroup[] Groups, int Skipped)> CompareSimilarAsync(string device, int ratingPasses, PhotoRating[] photos,
         Action<WorkerEvent> progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var photos = PhotoRatingScale.FromRows(rows).GroupBy(photo => photo.Stars).Where(group => group.Skip(1).Any())
-            .SelectMany(group => group).ToArray();
-        if (photos.Length == 0)
+        if (photos.Length < 2)
             return ([], 0);
 
-        var request = JsonSerializer.Serialize(new { operation = "review", device, photos }, Json);
+        var request = JsonSerializer.Serialize(new { operation = "review", device, photos, ratingPasses }, Json);
         var result = await RunAsync(request, progress, cancellationToken);
         return (result.ReviewGroups ?? throw new InvalidOperationException("推理进程未返回相似照片组。"), result.Skipped);
     }

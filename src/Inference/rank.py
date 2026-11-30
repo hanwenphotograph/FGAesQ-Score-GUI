@@ -25,13 +25,13 @@ def clean_groups(request):
 def rank(request, checkpoint):
     groups = clean_groups(request)
     series = request["mode"] == "series"
-    by_group, failed = score(groups, series, request["device"], checkpoint,
+    by_group, failed = score(groups, series, request["device"], checkpoint, rating_passes(request),
                              "同组逐对比较" if series else "独立评分")
     rows = []
     for group_id, (name, _) in enumerate(groups, start=1):
-        ordered = sorted(by_group[group_id].items(), key=lambda item: item[1], reverse=True)
-        rows.extend({"group": name, "rank": index, "path": path, "score": value}
-                    for index, (path, value) in enumerate(ordered, start=1))
+        ordered = sorted(by_group[group_id].items(), key=lambda item: item[1][0], reverse=True)
+        rows.extend({"group": name, "rank": index, "path": path, "score": value, "variance": variance}
+                    for index, (path, (value, variance)) in enumerate(ordered, start=1))
 
     emit("result", rows=rows, skipped=len(failed))
 
@@ -39,32 +39,41 @@ def rank(request, checkpoint):
 def review(request, checkpoint):
     from similar_photos import find_groups
 
-    groups, skipped = find_groups(request["photos"], emit)
+    stars_by_path = {photo["path"]: photo["stars"] for photo in request["photos"]}
+    groups, skipped = find_groups(stars_by_path, emit)
     reviews = []
     if groups:
         scoring_groups = [(str(index), paths) for index, (_, paths) in enumerate(groups, start=1)]
-        by_group, failed = score(scoring_groups, True, request["device"], checkpoint, "AI 组内比较")
+        by_group, failed = score(scoring_groups, True, request["device"], checkpoint, rating_passes(request), "AI 组内比较")
         skipped += len(failed)
         for index, (stars, paths) in enumerate(groups, start=1):
             scores = by_group[index]
-            ordered = sorted(scores, key=scores.get, reverse=True)
-            photos = [{"path": path, "rank": rank, "score": scores[path]}
-                      for rank, path in enumerate(ordered, start=1)]
-            photos.extend({"path": path} for path in paths if path not in scores)
+            ordered = sorted(scores.items(), key=lambda item: item[1][0], reverse=True)
+            photos = [{"path": path, "rank": rank, "score": value, "stars": stars_by_path[path], "variance": variance}
+                      for rank, (path, (value, variance)) in enumerate(ordered, start=1)]
+            photos.extend({"path": path, "stars": stars_by_path[path]} for path in paths if path not in scores)
             reviews.append({"id": index, "stars": stars, "photos": photos})
     emit("result", reviewGroups=reviews, skipped=skipped)
 
 
-def score(groups, series, preference, checkpoint, progress_message):
+def rating_passes(request):
+    repeats = request.get("rating_passes", request.get("ratingPasses", 3))
+    if type(repeats) is not int or not 1 <= repeats <= 10:
+        raise ValueError("评分次数必须是 1 至 10 的整数。")
+    return repeats
+
+
+def score(groups, series, preference, checkpoint, repeats, progress_message):
     import torch
     from model import select_device
     from inference_batch import configure_parallelism
     from scoring import PhotoScorer
 
-    total = sum(len(paths) * (len(paths) - 1) // 2 if series and len(paths) > 1 else len(paths)
-                for _, paths in groups)
+    work_items = sum(len(paths) * (len(paths) - 1) // 2 if series and len(paths) > 1 else len(paths)
+                     for _, paths in groups)
+    total = work_items * repeats
     device = select_device(preference)
-    workers, batch = configure_parallelism(device, total)
+    workers, batch = configure_parallelism(device, work_items)
     device_label = torch.cuda.get_device_name(0) if device == "cuda" else "CPU"
     emit("device", message=device_label)
     emit("performance", message=f"预处理并行 {workers} · 批次上限 {batch}")
@@ -84,7 +93,7 @@ def score(groups, series, preference, checkpoint, progress_message):
             last_update = now
 
     with torch.inference_mode():
-        by_group = scorer.score_groups(groups, series, tick)
+        by_group = scorer.score_groups(groups, series, repeats, tick)
     return by_group, scorer.failed
 
 

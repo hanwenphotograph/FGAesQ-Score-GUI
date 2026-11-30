@@ -1,9 +1,10 @@
 using System.Globalization;
+using Fgaesq.Desktop.Inference;
 
 namespace Fgaesq.Desktop.CommandLine;
 
 internal sealed record CliOptions(string Command, string[] Paths, string? Mode, string? Device, bool Rescore,
-    bool Json, int? Group, int[]? Keep, string? Output)
+    bool Json, int? Group, int[]? Keep, string? Output, int? RatingPasses)
 {
     public static CliOptions Parse(string[] args)
     {
@@ -14,7 +15,7 @@ internal sealed record CliOptions(string Command, string[] Paths, string? Mode, 
         var paths = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         string? mode = null, device = null, output = null;
-        int? group = null;
+        int? group = null, ratingPasses = null;
         int[]? keep = null;
         var rescore = false;
         var json = false;
@@ -53,6 +54,12 @@ internal sealed record CliOptions(string Command, string[] Paths, string? Mode, 
                 case "--rescore" when command == "score":
                     rescore = true;
                     break;
+                case "--rating-passes" when command == "score":
+                    var value = ReadValue(args, ref index);
+                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var passes) || !RatingSampling.IsValid(passes))
+                        throw new CliUsageException($"--rating-passes 需要 1 至 {RatingSampling.MaximumPasses} 的整数。");
+                    ratingPasses = passes;
+                    break;
                 case "--group" when command == "review":
                     group = ReadNumber(ReadValue(args, ref index), argument);
                     break;
@@ -76,7 +83,7 @@ internal sealed record CliOptions(string Command, string[] Paths, string? Mode, 
         if (command == "export" && output is null)
             throw new CliUsageException("请用 --output 指定 CSV 文件路径。");
 
-        return new(command, paths.ToArray(), mode, device, rescore, json, group, keep, output);
+        return new(command, paths.ToArray(), mode, device, rescore, json, group, keep, output, ratingPasses);
     }
 
     private static string ReadValue(string[] args, ref int index)

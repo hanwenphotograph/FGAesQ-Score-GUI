@@ -1,6 +1,7 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Fgaesq.Desktop.CommandLine;
@@ -64,7 +65,11 @@ public sealed class PhotoApplication : Application
     public override void Initialize()
     {
         RequestedThemeVariant = ThemeVariant.Dark;
-        Styles.Add(new FluentTheme());
+        var accent = Color.Parse("#ACE2CA");
+        var theme = new FluentTheme();
+        theme.Palettes.Add(ThemeVariant.Dark, new ColorPaletteResources { Accent = accent });
+        Resources["PhotoAccentBrush"] = new SolidColorBrush(accent);
+        Styles.Add(theme);
     }
 
     public override void OnFrameworkInitializationCompleted()

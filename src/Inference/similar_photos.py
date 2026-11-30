@@ -1,8 +1,9 @@
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from time import monotonic
 
 import numpy as np
-from PIL import Image
+from PIL import ExifTags, Image
 from scipy.fft import dctn
 from scipy.spatial import cKDTree
 
@@ -13,6 +14,9 @@ THUMBNAIL_SIZE = 32
 MAX_COLOR_DISTANCE = 0.16
 MAX_ASPECT_CHANGE = 1.12
 MAX_HASH_DISTANCE = 12
+MAX_BURST_GAP = timedelta(seconds=12)
+MAX_BURST_COLOR_DISTANCE = 0.23
+MAX_BURST_HASH_DISTANCE = 24
 
 
 @dataclass(frozen=True)
@@ -22,6 +26,15 @@ class Fingerprint:
     colors: np.ndarray
     coarse_colors: np.ndarray
     bits: int
+    captured_at: datetime | None
+
+
+def capture_time(image):
+    try:
+        exif = image.getexif().get_ifd(ExifTags.IFD.Exif)
+        return datetime.strptime(exif.get(ExifTags.Base.DateTimeOriginal), "%Y:%m:%d %H:%M:%S")
+    except (OSError, TypeError, ValueError):
+        return None
 
 
 def fingerprint(path):
@@ -32,16 +45,22 @@ def fingerprint(path):
     low_frequencies = dctn(np.asarray(thumbnail.convert("L"), dtype=np.float32),
                            norm="ortho")[:8, :8].flatten()[1:]
     bits = int.from_bytes(np.packbits(low_frequencies > np.median(low_frequencies)).tobytes())
-    return Fingerprint(path, image.width / image.height, colors, coarse, bits)
+    return Fingerprint(path, image.width / image.height, colors, coarse, bits, capture_time(image))
 
 
-def matches(left, right):
+def matched_distance(left, right):
     if max(left.aspect, right.aspect) > MAX_ASPECT_CHANGE * min(left.aspect, right.aspect):
-        return False
-    distance = np.mean(np.square(left.colors - right.colors))
-    return distance <= MAX_COLOR_DISTANCE ** 2 and (
-        (left.bits ^ right.bits).bit_count() <= MAX_HASH_DISTANCE or distance <= 0.035 ** 2
-    )
+        return None
+    distance = float(np.mean(np.square(left.colors - right.colors)))
+    hash_distance = (left.bits ^ right.bits).bit_count()
+    if distance <= MAX_COLOR_DISTANCE ** 2 and (hash_distance <= MAX_HASH_DISTANCE or distance <= 0.035 ** 2):
+        return distance
+    # Consecutive shots can reframe the same subject enough to exceed the ordinary limits.
+    if (distance <= MAX_BURST_COLOR_DISTANCE ** 2 and hash_distance <= MAX_BURST_HASH_DISTANCE
+            and left.captured_at is not None and right.captured_at is not None
+            and abs(left.captured_at - right.captured_at) <= MAX_BURST_GAP):
+        return distance
+    return None
 
 
 def group_similar(fingerprints):
@@ -50,45 +69,56 @@ def group_similar(fingerprints):
     coarse = np.stack([photo.coarse_colors for photo in fingerprints])
     tree = cKDTree(coarse)
     # Block averaging can only reduce RMS distance, so this search includes every possible match.
-    radius = MAX_COLOR_DISTANCE * np.sqrt(coarse.shape[1]) + 1e-6
-    assigned = set()
+    radius = MAX_BURST_COLOR_DISTANCE * np.sqrt(coarse.shape[1]) + 1e-6
+    neighbors = [set() for _ in fingerprints]
+    matches = []
     for index, photo in enumerate(fingerprints):
-        if index in assigned:
-            continue
-        group = [photo]
-        for other_index in tree.query_ball_point(coarse[index], radius, return_sorted=True):
-            if other_index <= index or other_index in assigned:
+        for other_index in tree.query_ball_point(coarse[index], radius):
+            if other_index <= index:
                 continue
-            other = fingerprints[other_index]
-            # Require similarity to every member to avoid joining separate scenes through a chain.
-            if all(matches(member, other) for member in group):
-                group.append(other)
-                assigned.add(other_index)
+            distance = matched_distance(photo, fingerprints[other_index])
+            if distance is not None:
+                neighbors[index].add(other_index)
+                neighbors[other_index].add(index)
+                matches.append((distance, index, other_index))
+
+    groups = {index: {index} for index in range(len(fingerprints))}
+    membership = list(groups)
+    # Start with the closest pairs, and require every cross-group pair to match before merging.
+    matches.sort()
+    for _, left, right in matches:
+        left, right = membership[left], membership[right]
+        if left == right:
+            continue
+        if len(groups[left]) < len(groups[right]):
+            left, right = right, left
+        if all(groups[left] <= neighbors[photo] for photo in groups[right]):
+            merged = groups.pop(right)
+            groups[left].update(merged)
+            for photo in merged:
+                membership[photo] = left
+
+    for group in sorted(groups.values(), key=min):
         if len(group) > 1:
-            yield [member.path for member in group]
+            yield [fingerprints[photo].path for photo in sorted(group)]
 
 
-def find_groups(photos, emit):
-    by_stars = {}
-    for photo in photos:
-        by_stars.setdefault(photo["stars"], []).append(photo["path"])
-    buckets = [(stars, sorted(paths, key=str.casefold)) for stars, paths in sorted(by_stars.items(), reverse=True)
-               if len(paths) > 1]
-    total = sum(len(paths) for _, paths in buckets)
-    completed, last_update, skipped = 0, 0.0, 0
-    groups = []
-    for stars, paths in buckets:
-        fingerprints = []
-        for path in paths:
-            try:
-                fingerprints.append(fingerprint(path))
-            except (OSError, ValueError, Image.DecompressionBombError):
-                skipped += 1
-            completed += 1
-            now = monotonic()
-            if completed == total or now - last_update >= 0.12:
-                emit("progress", message="提取同星级照片特征", completed=completed, total=total)
-                last_update = now
-        emit("status", message=f"正在识别 {stars} 星相似照片…")
-        groups.extend((stars, group) for group in group_similar(fingerprints))
+def find_groups(stars, emit):
+    total = len(stars)
+    if total < 2:
+        return [], 0
+    fingerprints = []
+    last_update, skipped = 0.0, 0
+    for completed, path in enumerate(sorted(stars, key=str.casefold), start=1):
+        try:
+            fingerprints.append(fingerprint(path))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            skipped += 1
+        now = monotonic()
+        if completed == total or now - last_update >= 0.12:
+            emit("progress", message="提取照片特征", completed=completed, total=total)
+            last_update = now
+    emit("status", message="正在识别相似照片…")
+    groups = [(max(stars[path] for path in paths), paths) for paths in group_similar(fingerprints)]
+    groups.sort(key=lambda group: group[0], reverse=True)
     return groups, skipped

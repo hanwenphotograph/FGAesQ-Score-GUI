@@ -1,7 +1,8 @@
 namespace Fgaesq.Desktop.Inference;
 
 internal sealed record PhotoGroup(string Name, IReadOnlyList<string> Paths);
-internal sealed record RankRequest(string Mode, string Device, IReadOnlyList<PhotoGroup> Groups);
+internal sealed record RankRequest(string Mode, string Device, IReadOnlyList<PhotoGroup> Groups,
+    int RatingPasses = RatingSampling.DefaultPasses);
 
 internal static class PhotoSelection
 {

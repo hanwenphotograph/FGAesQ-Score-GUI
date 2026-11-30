@@ -19,6 +19,8 @@ public partial class PhotoViewport : UserControl
 
     public PhotoViewport() => InitializeComponent();
 
+    public bool IsStandalone { get; set; }
+
     internal IImage? Source
     {
         get => Photo.Source;
@@ -38,8 +40,10 @@ public partial class PhotoViewport : UserControl
             return;
 
         var actual = 1 / fitted.Scale;
-        SetZoom(Math.Abs(zoom - actual) < 0.001 ? 1 : actual,
-            new Point(Surface.Bounds.Width / 2, Surface.Bounds.Height / 2));
+        if (Math.Abs(zoom - actual) < 0.001)
+            RestoreView();
+        else
+            SetZoom(actual);
     }
 
     private void OnWheel(object? sender, PointerWheelEventArgs args)
@@ -56,37 +60,42 @@ public partial class PhotoViewport : UserControl
             return;
         }
 
+        if (!IsStandalone && !args.KeyModifiers.HasFlag(KeyModifiers.Control))
+            return;
+
         var fitted = Fit();
         if (fitted.Scale <= 0)
             return;
 
         var actual = 1 / fitted.Scale;
         var next = Math.Clamp(zoom * Math.Pow(ZoomStep, args.Delta.Y), Math.Min(1, actual), Math.Max(ZoomLimit, actual));
-        SetZoom(next, args.GetPosition(Surface));
+        SetZoom(next, IsStandalone ? null : args.GetPosition(Surface));
         args.Handled = true;
     }
 
-    private void SetZoom(double next, Point anchor)
+    private void SetZoom(double next, Point? anchor = null)
     {
         if (Math.Abs(next - 1) < 0.001)
-        {
-            zoom = 1;
+            next = 1;
+
+        if (!IsStandalone && next == 1)
             offset = default;
-        }
-        else
+        else if (anchor is { } point)
         {
-            var point = new Vector(anchor.X, anchor.Y);
-            offset = point + (offset - point) * (next / zoom);
-            zoom = next;
+            Vector relativeAnchor = point - new Point(Surface.Bounds.Width / 2, Surface.Bounds.Height / 2);
+            offset = relativeAnchor + (offset - relativeAnchor) * (next / zoom);
         }
+        zoom = next;
         ApplyTransform();
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs args)
     {
+        if (args.GetCurrentPoint(Surface).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            return;
+
         WasPanning = false;
-        dragPointer = null;
-        if (zoom <= 1 || !args.GetCurrentPoint(Surface).Properties.IsLeftButtonPressed)
+        if (Photo.Source is null || (!IsStandalone && zoom <= 1))
             return;
 
         dragPointer = args.Pointer;
@@ -100,10 +109,10 @@ public partial class PhotoViewport : UserControl
             return;
 
         var position = args.GetPosition(Surface);
-        var movement = new Vector(position.X - dragOrigin.X, position.Y - dragOrigin.Y);
+        Vector movement = position - dragOrigin;
         if (!WasPanning)
         {
-            if (movement.Length < 8)
+            if (!IsStandalone && movement.Length < 8)
                 return;
             WasPanning = true;
             args.Pointer.Capture(Surface);
@@ -125,8 +134,20 @@ public partial class PhotoViewport : UserControl
         }
     }
 
+    private void OnCaptureLost(object? sender, PointerCaptureLostEventArgs args)
+    {
+        if (dragPointer == args.Pointer)
+            dragPointer = null;
+    }
+
     private void OnResized(object? sender, SizeChangedEventArgs args) => ApplyTransform();
-    private void OnRestore(object? sender, RoutedEventArgs args) => SetZoom(1, default);
+    private void OnRestore(object? sender, RoutedEventArgs args) => RestoreView();
+
+    private void RestoreView()
+    {
+        offset = default;
+        SetZoom(1);
+    }
 
     private (double Scale, double Width, double Height) Fit()
     {
@@ -142,24 +163,21 @@ public partial class PhotoViewport : UserControl
         if (Photo is null || RestorePhoto is null)
             return;
 
-        RestorePhoto.IsVisible = Photo.Source is not null && zoom != 1;
         var fitted = Fit();
-        if (fitted.Scale <= 0 || zoom == 1)
-        {
-            Photo.RenderTransform = null;
-            return;
-        }
+        if (!IsStandalone && fitted.Scale > 0 && zoom != 1)
+            offset = new Vector(ClampOffset(offset.X, fitted.Width, Surface.Bounds.Width),
+                ClampOffset(offset.Y, fitted.Height, Surface.Bounds.Height));
 
-        offset = new Vector(ClampOffset(offset.X, fitted.Width, Surface.Bounds.Width),
-            ClampOffset(offset.Y, fitted.Height, Surface.Bounds.Height));
-        Photo.RenderTransform = new MatrixTransform(new Matrix(zoom, 0, 0, zoom, offset.X, offset.Y));
+        var hasTransform = fitted.Scale > 0 && (zoom != 1 || offset != default);
+        RestorePhoto.IsVisible = hasTransform;
+        Photo.RenderTransform = hasTransform
+            ? new MatrixTransform(new Matrix(zoom, 0, 0, zoom, offset.X, offset.Y))
+            : null;
     }
 
     private double ClampOffset(double position, double image, double viewport)
     {
-        var left = (viewport - image) / 2 * zoom;
-        var scaled = image * zoom;
-        return scaled <= viewport ? (viewport - scaled) / 2 - left
-            : Math.Clamp(position, viewport - scaled - left, -left);
+        var limit = Math.Max(0, (image * zoom - viewport) / 2);
+        return Math.Clamp(position, -limit, limit);
     }
 }

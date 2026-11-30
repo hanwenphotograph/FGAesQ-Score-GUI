@@ -12,7 +12,7 @@
               Click="OnActualSize" />
     </Grid>
     <Border Grid.Row="1" Background="#0B1112" CornerRadius="6" ClipToBounds="True">
-      <zoom:PhotoViewport x:Name="Preview" />
+      <zoom:PhotoViewport x:Name="Preview" IsStandalone="True" />
     </Border>
   </Grid>
 </Window>

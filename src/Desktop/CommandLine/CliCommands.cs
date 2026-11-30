@@ -31,7 +31,7 @@ internal static class CliCommands
                 await ExportAsync(options, results.Rows, cancellationToken);
                 return 0;
             case "write-ratings":
-                return await WriteRatingsAsync(options, workspace, results.Rows);
+                return await WriteRatingsAsync(options, workspace, results.GetRatings());
             default:
                 throw new CliUsageException($"未知命令 {options.Command}。");
         }
@@ -43,14 +43,15 @@ internal static class CliCommands
         if (groups.Count == 0)
             throw new CliUsageException("目录中没有支持的照片。");
 
-        var settings = new WorkspaceSettings(options.Mode ?? workspace.Settings.Mode, options.Device ?? workspace.Settings.Device);
+        var settings = new WorkspaceSettings(options.Mode ?? workspace.Settings.Mode, options.Device ?? workspace.Settings.Device,
+            options.RatingPasses ?? workspace.Settings.RatingPasses);
         var worker = new Lazy<FgaWorker>(() => new FgaWorker(PackageLayout.Find()));
         var results = workspace.Results;
         cancellationToken.ThrowIfCancellationRequested();
-        if (options.Rescore || results is null || results.Mode != settings.Mode)
+        if (options.Rescore || results is null || results.Mode != settings.Mode || results.RatingPasses != settings.RatingPasses)
         {
             var stamps = workspace.Capture();
-            var request = new RankRequest(settings.Mode, settings.Device, groups);
+            var request = new RankRequest(settings.Mode, settings.Device, groups, settings.RatingPasses);
             var ranking = await worker.Value.RankAsync(request, ShowProgress, cancellationToken);
             RequireSaved(workspace.SaveRanking(settings, ranking.Rows, ranking.Skipped, stamps));
             results = workspace.Results!;
@@ -60,9 +61,9 @@ internal static class CliCommands
             RequireSaved(workspace.SaveSettings(settings));
         }
 
-        if (results.Reviews is null)
+        if (results.Reviews is null || results.NeedsSimilarityRefresh)
         {
-            var similarity = await worker.Value.CompareSimilarAsync(settings.Device, results.Rows, ShowProgress, cancellationToken);
+            var similarity = await worker.Value.CompareSimilarAsync(settings.Device, results.RatingPasses, results.GetRatings(), ShowProgress, cancellationToken);
             RequireSaved(workspace.SaveSimilarity(similarity.Groups, similarity.Skipped));
             results = workspace.Results!;
         }
@@ -89,9 +90,8 @@ internal static class CliCommands
         Print(options, new { output, count = rows.Count }, $"已导出 {rows.Count} 张照片 · {output}");
     }
 
-    private static async Task<int> WriteRatingsAsync(CliOptions options, WorkspaceState workspace, IReadOnlyList<RankRow> rows)
+    private static async Task<int> WriteRatingsAsync(CliOptions options, WorkspaceState workspace, PhotoRating[] photos)
     {
-        var photos = PhotoRatingScale.FromRows(rows);
         if (photos.Length == 0)
             throw new InvalidOperationException("没有可写入的星级。");
 
@@ -128,12 +128,14 @@ internal static class CliCommands
             device = settings.Device,
             scored = results?.Rows.Length ?? 0,
             skipped = results?.Skipped ?? 0,
+            ratingPasses = results?.RatingPasses ?? settings.RatingPasses,
+            highVariance = results?.Rows.Count(row => RatingSampling.HasWarning(row.Variance)) ?? 0,
             similarityComplete = results?.Reviews is not null,
             similaritySkipped = results?.SimilaritySkipped ?? 0,
             groups = results?.Reviews?.Length ?? 0,
             reviewed = results?.Reviews?.Count(group => group.KeptPaths is not null) ?? 0
         };
-        var status = $"已评分 {details.scored} 张 · 跳过 {details.skipped} 张";
+        var status = $"已评分 {details.scored} 张 · 每张 {details.ratingPasses} 次 · 波动较大 {details.highVariance} 张 · 跳过 {details.skipped} 张";
         status += details.similarityComplete
             ? $" · 已复核 {details.reviewed}/{details.groups} 组 · 相似分析跳过 {details.similaritySkipped} 张"
             : " · 相似分析尚未完成";

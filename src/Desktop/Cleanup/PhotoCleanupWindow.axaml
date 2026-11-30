@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Fgaesq.Desktop.Cleanup"
+        x:Class="Fgaesq.Desktop.Cleanup.PhotoCleanupWindow"
+        Title="条件清理" Width="500" Height="510" MinWidth="440" MinHeight="435"
+        WindowStartupLocation="CenterOwner" Background="#101719" Foreground="#E8F0EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="20" RowSpacing="12">
+    <StackPanel Spacing="4">
+      <TextBlock Text="星级" FontWeight="SemiBold" />
+      <WrapPanel x:Name="RatingOptions" Orientation="Horizontal" ItemSpacing="12" />
+    </StackPanel>
+    <StackPanel Grid.Row="1" Spacing="4">
+      <TextBlock Text="复核状态" FontWeight="SemiBold" />
+      <WrapPanel x:Name="StatusOptions" Orientation="Horizontal" ItemSpacing="12" />
+    </StackPanel>
+    <TextBlock x:Name="MatchCount" Grid.Row="2" Foreground="{DynamicResource PhotoAccentBrush}" />
+    <ListBox x:Name="Matches" Grid.Row="3" Background="#182224" CornerRadius="8"
+             AutomationProperties.Name="将移入回收站的照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:CleanupPhoto">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Path}">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding StarsLabel}" Foreground="#9FB1AE" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="取消" IsCancel="True" Click="OnCancel" />
+      <Button x:Name="RecyclePhotos" Classes="accent" Content="移入回收站" Click="OnRecycle" IsEnabled="False" />
+    </StackPanel>
+  </Grid>
+</Window>

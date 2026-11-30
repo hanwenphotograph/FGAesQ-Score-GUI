@@ -15,9 +15,9 @@ public partial class MainWindow
         1 => "cuda",
         2 => "cpu",
         _ => "auto"
-    });
+    }, RatingPassesPicker.SelectedIndex < 0 ? RatingSampling.DefaultPasses : RatingPassesPicker.SelectedIndex + 1);
 
-    private async Task ImportAsync(Func<IReadOnlyList<PhotoGroup>> select, string[] roots)
+    private async Task ImportAsync(WorkspaceVisit visit, bool fromHistory = false)
     {
         var defaults = CurrentSettings;
         SetBusy(true, canCancel: false);
@@ -26,16 +26,25 @@ public partial class MainWindow
         {
             var imported = await Task.Run(() =>
             {
-                var selection = select().Where(group => group.Paths.Count > 0).ToArray();
-                return (Selection: selection, Workspace: WorkspaceState.Open(roots, selection, defaults));
+                var selection = visit.SelectPhotos();
+                var requiredConfigs = fromHistory ? visit.ConfigDirectories().ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+                var (state, warning) = WorkspaceState.Open(visit.Folders, selection, defaults, requiredConfigs);
+                var remembered = fromHistory || visit.Folders.Length > 0
+                    ? visit : new WorkspaceVisit([], selection.SelectMany(group => group.Paths).ToArray());
+                var historyWarning = workspaceHistory.Remember(remembered);
+                if (historyWarning is not null)
+                    warning = warning is null ? historyWarning : $"{warning} · {historyWarning}";
+                return (Selection: selection, State: state, Warning: warning);
             });
             groups = imported.Selection;
-            (workspace, stateWarning) = imported.Workspace;
+            workspace = imported.State;
+            stateWarning = imported.Warning;
             restoringWorkspace = true;
             try
             {
                 ModePicker.SelectedIndex = workspace.Settings.Mode == "series" ? 0 : 1;
                 DevicePicker.SelectedIndex = workspace.Settings.Device switch { "cuda" => 1, "cpu" => 2, _ => 0 };
+                RatingPassesPicker.SelectedIndex = workspace.Settings.RatingPasses - 1;
             }
             finally { restoringWorkspace = false; }
             PresentWorkspace();
@@ -65,6 +74,14 @@ public partial class MainWindow
 
     private async void OnDeviceChanged(object? sender, SelectionChangedEventArgs args) =>
         await SaveWorkspaceSettingsAsync();
+
+    private async void OnRatingPassesChanged(object? sender, SelectionChangedEventArgs args)
+    {
+        if (restoringWorkspace || SelectionLabel is null)
+            return;
+        UpdateSelection();
+        await SaveWorkspaceSettingsAsync();
+    }
 
     private async Task SaveWorkspaceSettingsAsync()
     {

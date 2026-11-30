@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:model="using:Fgaesq.Desktop.Inference"
+        xmlns:local="using:Fgaesq.Desktop"
         x:Class="Fgaesq.Desktop.MainWindow"
         Title="FGAesQ 照片排序" Icon="/Assets/FGAesQ.ico" Width="1160" Height="760" MinWidth="880" MinHeight="590"
         WindowStartupLocation="CenterScreen" Background="#101719" Foreground="#E8F0EF"
@@ -11,12 +12,20 @@
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#ACE2CA" />
+      <Setter Property="Background" Value="{DynamicResource PhotoAccentBrush}" />
       <Setter Property="Foreground" Value="#112C20" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="#9FB1AE" />
+    </Style>
+    <Style Selector="TextBlock.progress">
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.toolbar Button">
+      <Setter Property="Padding" Value="8,8" />
     </Style>
     <Style Selector="ListBoxItem">
       <Setter Property="Padding" Value="8,9" />
@@ -25,37 +34,77 @@
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="22" RowSpacing="15">
-    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-      <TextBlock Text="照片排序" FontSize="27" FontWeight="SemiBold" />
-      <TextBlock Grid.Row="1" Text="FGAesQ 本地审美评分" Classes="muted" FontSize="13" Margin="0,4,0,0" />
-      <Border Grid.Column="1" Grid.RowSpan="2" Background="#21332E" Padding="10,5"
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+      <Button x:Name="WorkspaceHistoryButton" Content="历史访问" HorizontalAlignment="Left" Margin="0,0,0,8">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft" Opened="OnWorkspaceHistoryOpened">
+            <StackPanel Width="300">
+              <TextBlock x:Name="WorkspaceHistoryMessage" Classes="muted" Margin="8" TextWrapping="Wrap" />
+              <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="WorkspaceHistoryList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:WorkspaceHistoryItem">
+                      <Button Click="OnOpenWorkspaceHistory" CommandParameter="{Binding Visit}"
+                              AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Tooltip}"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                   Classes.invalid="{Binding IsInvalid}">
+                          <TextBlock.Styles>
+                            <Style Selector="TextBlock.invalid">
+                              <Setter Property="Foreground" Value="#FF8585" />
+                            </Style>
+                          </TextBlock.Styles>
+                        </TextBlock>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <TextBlock Grid.Row="1" Text="照片排序" FontSize="27" FontWeight="SemiBold" />
+      <TextBlock Grid.Row="2" Text="FGAesQ 本地审美评分" Classes="muted" FontSize="13" Margin="0,4,0,0" />
+      <Border Grid.Column="1" Grid.Row="1" Grid.RowSpan="2" Background="#21332E" Padding="10,5"
               VerticalAlignment="Center" CornerRadius="7">
-        <TextBlock x:Name="DeviceLabel" Text="本机推理" Foreground="#ACE2CA" FontSize="12" />
+        <TextBlock x:Name="DeviceLabel" Text="本机推理" Foreground="{DynamicResource PhotoAccentBrush}" FontSize="12" />
       </Border>
     </Grid>
 
     <Border Grid.Row="1" Background="#182224" BorderBrush="#2A3738" BorderThickness="1"
             CornerRadius="12" Padding="12">
-      <Grid RowDefinitions="Auto,Auto" RowSpacing="9" ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+      <Grid Classes="toolbar" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
           <Button x:Name="PickFiles" Content="选照片" Click="OnPickFiles" />
           <Button x:Name="PickFolders" Content="选文件夹" Click="OnPickFolders" />
-          <ComboBox x:Name="ModePicker" SelectedIndex="1" MinWidth="130"
+          <ComboBox x:Name="ModePicker" SelectedIndex="1" MinWidth="104"
                     SelectionChanged="OnModeChanged" AutomationProperties.Name="评分模式">
             <ComboBoxItem Content="同组比较" />
             <ComboBoxItem Content="独立评分" />
           </ComboBox>
-          <ComboBox x:Name="DevicePicker" SelectedIndex="0" MinWidth="117"
+          <ComboBox x:Name="DevicePicker" SelectedIndex="0" MinWidth="109"
                     SelectionChanged="OnDeviceChanged" AutomationProperties.Name="推理设备">
             <ComboBoxItem Content="设备 · 自动" />
             <ComboBoxItem Content="强制 GPU" />
             <ComboBoxItem Content="仅 CPU" />
           </ComboBox>
+          <ComboBox x:Name="RatingPassesPicker" MinWidth="98" SelectionChanged="OnRatingPassesChanged"
+                    AutomationProperties.Name="评分次数" ToolTip.Tip="使用不同采样多次评分并取平均值，选 1 次可关闭平均" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-          <Button x:Name="ReviewSimilar" Content="复核相似照片" IsEnabled="False" Click="OnReviewSimilar" />
-          <Button x:Name="CancelRank" Content="取消" IsVisible="False" Click="OnCancel" />
-          <Button x:Name="StartRank" Classes="primary" Content="开始排序" IsEnabled="False" Click="OnRank" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button x:Name="CancelRank" Content="取消" IsVisible="False" Click="OnCancel" VerticalAlignment="Top" />
+          <Button x:Name="ConditionalCleanup" Content="条件清理" IsEnabled="False" Click="OnConditionalCleanup" VerticalAlignment="Top" />
+          <StackPanel Spacing="4">
+            <Button x:Name="ReviewSimilar" Content="复核相似照片" IsEnabled="False" Click="OnReviewSimilar"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <TextBlock x:Name="ReviewCount" Text="0/0已复核!" Classes="muted progress" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <Button x:Name="StartRank" Classes="primary" Content="开始排序" IsEnabled="False" Click="OnRank"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <TextBlock x:Name="RatingCount" Text="0/0已评分!" Classes="muted progress" />
+          </StackPanel>
         </StackPanel>
         <TextBlock x:Name="SelectionLabel" Grid.Row="1" Grid.ColumnSpan="2"
                    Classes="muted" Text="选择照片或文件夹" TextTrimming="CharacterEllipsis" />
@@ -84,13 +133,16 @@
               <DataTemplate x:DataType="model:DisplayPhoto">
                 <Grid ColumnDefinitions="44,*,75" ToolTip.Tip="{Binding Path}">
                   <TextBlock Text="{Binding RankLabel}" VerticalAlignment="Center"
-                             Foreground="#ACE2CA" FontSize="15" FontWeight="SemiBold" />
+                             Foreground="{DynamicResource PhotoAccentBrush}" FontSize="15" FontWeight="SemiBold" />
                   <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding GroupLabel}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding ScoreLabel}" HorizontalAlignment="Right"
-                             VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="⚠" Foreground="#FFC875" IsVisible="{Binding HasScoreWarning}"
+                               ToolTip.Tip="{Binding ScoreWarning}" AutomationProperties.Name="{Binding ScoreWarning}" />
+                    <TextBlock Text="{Binding ScoreLabel}" FontWeight="SemiBold" />
+                  </StackPanel>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -112,7 +164,11 @@
               <Image x:Name="PreviewImage" Stretch="Uniform" />
             </Grid>
           </Border>
-          <TextBlock x:Name="PreviewCaption" Grid.Row="2" Classes="muted" TextTrimming="CharacterEllipsis" />
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBlock x:Name="PreviewCaption" Classes="muted" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="PreviewScoreWarning" x:DataType="model:DisplayPhoto" Grid.Column="1" Text="⚠ 评分波动较大"
+                       Foreground="#FFC875" IsVisible="{Binding HasScoreWarning, FallbackValue=False}" ToolTip.Tip="{Binding ScoreWarning}" />
+          </Grid>
         </Grid>
       </Border>
     </Grid>

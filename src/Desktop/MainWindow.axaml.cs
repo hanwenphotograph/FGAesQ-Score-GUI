@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Fgaesq.Desktop.Inference;
 using Fgaesq.Desktop.Metadata;
+using Fgaesq.Desktop.Workspace;
 
 namespace Fgaesq.Desktop;
 
@@ -27,6 +28,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        RatingPassesPicker.ItemsSource = Enumerable.Range(1, RatingSampling.MaximumPasses)
+            .Select(passes => $"评分 {passes} 次").ToArray();
+        RatingPassesPicker.SelectedIndex = RatingSampling.DefaultPasses - 1;
         try
         {
             var package = PackageLayout.Find();
@@ -41,6 +45,7 @@ public partial class MainWindow : Window
         {
             StatusLabel.Text = error.Message;
         }
+        Closing += (_, args) => args.Cancel |= cleaning;
         Closed += (_, _) =>
         {
             currentRank?.Cancel();
@@ -65,7 +70,7 @@ public partial class MainWindow : Window
             if (files.Count > 0)
             {
                 var paths = files.Select(x => x.TryGetLocalPath()).OfType<string>().ToArray();
-                await ImportAsync(() => [PhotoSelection.FromFiles(paths)], []);
+                await ImportAsync(new WorkspaceVisit([], paths));
             }
         }
         catch (Exception error)
@@ -87,7 +92,7 @@ public partial class MainWindow : Window
                 return;
 
             var paths = folders.Select(x => x.TryGetLocalPath()).OfType<string>().ToArray();
-            await ImportAsync(() => PhotoSelection.FromFolders(paths), paths);
+            await ImportAsync(new WorkspaceVisit(paths, []));
         }
         catch (Exception error)
         {
@@ -98,16 +103,21 @@ public partial class MainWindow : Window
     private void ResetResults()
     {
         ranked = Array.Empty<RankRow>();
+        UpdateRatingCount();
         SetSimilarGroups(null);
         ExportCsv.IsEnabled = false;
         WriteRatings.IsEnabled = false;
         ReviewSimilar.IsEnabled = false;
+        ConditionalCleanup.IsEnabled = false;
         ToolTip.SetTip(StatusLabel, null);
         ResultsTitle.Text = "照片列表";
         PhotosList.ItemsSource = groups.SelectMany(group =>
             group.Paths.Select(path => new DisplayPhoto(group.Name, path))).ToArray();
         PhotosList.SelectedIndex = groups.Count == 0 ? -1 : 0;
     }
+
+    private void UpdateRatingCount() =>
+        RatingCount.Text = $"{ranked.Count}/{groups.Sum(group => group.Paths.Count)}已评分!";
 
     private async void OnModeChanged(object? sender, SelectionChangedEventArgs args)
     {
@@ -122,12 +132,13 @@ public partial class MainWindow : Window
     private void UpdateSelection()
     {
         var count = groups.Sum(group => group.Paths.Count);
+        var passes = CurrentSettings.RatingPasses;
         StartRank.IsEnabled = worker is not null && count > 0 && currentRank is null;
         SelectionLabel.Text = count == 0
             ? "选择照片或文件夹"
             : SeriesMode
-                ? $"{count} 张照片 · {groups.Count} 组 · 约 {PhotoSelection.WorkCount(groups, true):N0} 次比较或评分"
-                : $"{count} 张照片 · 每张独立打分后统一排序";
+                ? $"{count} 张照片 · {groups.Count} 组 · 约 {PhotoSelection.WorkCount(groups, true) * passes:N0} 次比较或评分"
+                : $"{count} 张照片 · 每张独立评分 {passes} 次后统一排序";
     }
 
     private void OnPhotoSelected(object? sender, SelectionChangedEventArgs args) =>
@@ -137,6 +148,7 @@ public partial class MainWindow : Window
     {
         currentPreview?.Cancel();
         ClearPreview();
+        PreviewScoreWarning.DataContext = PhotosList.SelectedItem;
         if (PhotosList.SelectedItem is not DisplayPhoto photo)
         {
             OpenOriginal.IsEnabled = false;

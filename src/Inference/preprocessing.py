@@ -38,7 +38,7 @@ class Preprocessor:
         return processor
 
     @torch.inference_mode()
-    def prepare(self, item):
+    def prepare(self, item, repeats=1):
         images, unavailable = [], []
         for _, path in item.photos:
             try:
@@ -50,15 +50,21 @@ class Preprocessor:
 
         if len(images) == 1:
             processor = self._processor("random")
-            processor.rng.seed(0)
-            return item, (processor.process_image(images[0], is_train=False),), unavailable
+            samples = []
+            for repeat in range(repeats):
+                processor.rng.seed(repeat)
+                samples.append(processor.process_image(images[0], is_train=False))
+            return item, samples, unavailable
 
         first, second = (index for index, _ in item.photos)
         processor = self._processor("similarity")
-        tokens = processor.process_similarity_pair(
-            *images, is_train=False, pair_id=f"{item.group_id}_{first}_{second}"
-        )
-        return item, (tokens[:3], tokens[3:]), unavailable
+        pair_id = f"{item.group_id}_{first}_{second}"
+        samples = []
+        for repeat in range(repeats):
+            seed_id = pair_id if repeat == 0 else f"{pair_id}_{repeat}"
+            tokens = processor.process_similarity_pair(*images, is_train=False, pair_id=seed_id)
+            samples.extend((tokens[:3], tokens[3:]))
+        return item, samples, unavailable
 
 
 def preprocess_in_order(items, prepare, workers):

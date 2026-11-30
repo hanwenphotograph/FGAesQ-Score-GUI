@@ -2,16 +2,22 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Metadata;
 
 namespace Fgaesq.Desktop.Workspace;
 
-internal sealed record WorkspaceSettings(string Mode, string Device);
+internal sealed record WorkspaceSettings(string Mode, string Device, int RatingPasses = RatingSampling.DefaultPasses);
 internal sealed record SavedCandidate(int Group, int Stars, int? Rank, double? Score,
-    bool? Keep = null, Guid? DecisionId = null);
+    bool? Keep = null, Guid? DecisionId = null, double? Variance = null);
 internal sealed record SavedPhoto(string Name, FileStamp? Stamp, string? SeriesKey, int? Rank, double? Score,
-    SavedCandidate? Candidate = null);
+    SavedCandidate? Candidate = null, bool? PreviousKeep = null, double? Variance = null)
+{
+    public bool? GetKeepChoice() => Candidate?.Keep ?? PreviousKeep;
+}
 internal sealed record SavedRun(Guid Id, string Mode, int DirectoryCount, SavedPhoto[] Photos,
-    bool SimilarityComplete = false, int SimilaritySkipped = 0);
+    bool SimilarityComplete = false, int SimilaritySkipped = 0, Guid? SimilarityId = null, int RatingPasses = 1,
+    PhotoRatingRange? RatingRange = null);
 internal sealed record DirectoryConfig(int Version, WorkspaceSettings Settings, SavedRun? Run = null, Guid? Revision = null);
 
 internal sealed record FileStamp(long Length, long LastWriteTicks)
@@ -49,8 +55,13 @@ internal static class DirectoryStateFile
             using var file = new FileStream(Path.Combine(directory, FileName), FileMode.Open, FileAccess.Read,
                 FileShare.Read | FileShare.Delete);
             var state = JsonSerializer.Deserialize<DirectoryConfig>(file, Json);
-            if (state?.Version != Version || state.Settings is null ||
-                (state.Run is { } run && (run.Photos is null || run.Photos.Any(photo => photo?.Name is null))))
+            if (state?.Version != Version ||
+                state.Settings is not { Mode: "single" or "series", Device: "auto" or "cuda" or "cpu" } ||
+                !RatingSampling.IsValid(state.Settings.RatingPasses) ||
+                (state.Run is { } run && (run.Mode is not ("single" or "series") ||
+                    !RatingSampling.IsValid(run.RatingPasses) || run.Photos is null || run.Photos.Any(photo => photo?.Name is null) ||
+                    (run.RatingRange is { } range && (!double.IsFinite(range.Minimum) || !double.IsFinite(range.Maximum) ||
+                        range.Minimum > range.Maximum)))))
                 throw new IOException("配置格式或版本不受支持");
 
             return state;
@@ -61,26 +72,60 @@ internal static class DirectoryStateFile
         }
     }
 
-    public static DirectoryConfig Write(string directory, DirectoryConfig state, DirectoryConfig? saved)
+    public static DirectoryConfig ReadRequired(string directory)
     {
-        var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant())));
-        using var mutex = new Mutex(false, $"Local\\FGAesQ-{identity}");
-        if (!WaitForWriter(mutex))
-            throw new IOException("另一个进程正在保存此工作目录");
-
         try
         {
-            var current = Read(directory);
-            if ((current is null) != (saved is null) || current?.Revision != saved?.Revision)
-                throw new IOException("配置已被其他进程修改，请重新导入工作目录");
-
-            var updated = state with { Revision = Guid.NewGuid() };
-            WriteAtomically(directory, updated, replace: current is not null);
-            return updated;
+            return Read(directory) ?? throw new FileNotFoundException("配置文件不存在");
         }
-        finally
+        catch (Exception error) when (IsStateError(error))
+        {
+            throw new IOException($"{directory}（{error.Message}）", error);
+        }
+    }
+
+    public static bool IsStateError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or JsonException;
+
+    public static DirectoryConfig Write(string directory, DirectoryConfig state, DirectoryConfig? saved)
+    {
+        using var writeLock = AcquireWriteLock(directory);
+        RequireUnchanged(directory, saved);
+        var updated = state with { Revision = Guid.NewGuid() };
+        WriteAtomically(directory, updated, replace: saved is not null);
+        return updated;
+    }
+
+    public static void RequireUnchanged(string directory, DirectoryConfig? saved)
+    {
+        var current = Read(directory);
+        if ((current is null) != (saved is null) || current?.Revision != saved?.Revision)
+            throw new IOException("配置已被其他进程修改，请重新导入工作目录");
+    }
+
+    public static IDisposable AcquireWriteLock(string directory)
+    {
+        var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant())));
+        var mutex = new Mutex(false, $"Local\\FGAesQ-{identity}");
+        try
+        {
+            if (!WaitForWriter(mutex))
+                throw new IOException("另一个进程正在保存此工作目录");
+            return new DirectoryWriteLock(mutex);
+        }
+        catch
+        {
+            mutex.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class DirectoryWriteLock(Mutex mutex) : IDisposable
+    {
+        public void Dispose()
         {
             mutex.ReleaseMutex();
+            mutex.Dispose();
         }
     }
 

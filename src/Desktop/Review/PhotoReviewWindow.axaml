@@ -14,7 +14,7 @@
       <Setter Property="Foreground" Value="#9FB1AE" />
     </Style>
     <Style Selector="Button.review-decision">
-      <Setter Property="Background" Value="#ACE2CA" />
+      <Setter Property="Background" Value="{DynamicResource PhotoAccentBrush}" />
       <Setter Property="Foreground" Value="#112C20" />
     </Style>
     <Style Selector="Button.review-decision.confirm-empty">
@@ -24,6 +24,9 @@
     <Style Selector="Button.review-decision.confirm-empty:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#C03B45" />
       <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="ComboBoxItem.reviewed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource PhotoAccentBrush}" />
     </Style>
   </Window.Styles>
 

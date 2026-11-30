@@ -1,4 +1,5 @@
 using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Metadata;
 using Fgaesq.Desktop.Review;
 
 namespace Fgaesq.Desktop.Workspace;
@@ -9,6 +10,10 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
     SimilarPhotoGroup[]? Reviews = null, int SimilaritySkipped = 0)
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
+    public bool NeedsSimilarityRefresh { get; init; }
+    public int RatingPasses { get; init; } = 1;
+    public PhotoRatingRange? RatingRange { get; init; }
+    public PhotoRating[] GetRatings() => PhotoRatingScale.FromRows(Rows, RatingRange);
 
     public static WorkspaceResults? Restore(
         IEnumerable<(WorkspacePhoto[] Photos, SavedRun? Run)> directories,
@@ -27,6 +32,7 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
         foreach (var (inputs, run) in active)
         {
             if (run is null || run.Id != first.Id || run.Mode != first.Mode ||
+                run.RatingPasses != first.RatingPasses || run.RatingRange != first.RatingRange ||
                 run.DirectoryCount != active.Length || run.Photos.Length != inputs.Length)
                 return null;
 
@@ -44,19 +50,25 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
 
                 if (photo.Rank is { } rank && photo.Score is { } score)
                     rows.Add((series ? input.GroupIndex : 0,
-                        new(series ? input.Group : "独立评分", rank, input.Path, score)));
+                        new(series ? input.Group : "独立评分", rank, input.Path, score, photo.Variance)));
                 else
                     skipped++;
                 if (photo.Candidate is { } candidate)
                     candidates.Add((input.Path, candidate));
             }
-            comparisonFinished &= run.SimilarityComplete;
+            comparisonFinished &= run.SimilarityComplete && run.SimilarityId == first.SimilarityId;
         }
 
         var ordered = rows.OrderBy(item => item.Group).ThenBy(item => item.Row.Rank)
             .Select(item => item.Row).ToArray();
         var reviews = comparisonFinished ? RestoreReviews(candidates) : null;
-        return new(first.Mode, ordered, skipped, reviews, first.SimilaritySkipped);
+        return new(first.Mode, ordered, skipped, reviews, first.SimilaritySkipped)
+        {
+            RatingPasses = first.RatingPasses,
+            RatingRange = first.RatingRange,
+            // The older, same-star analysis did not give its saved groups a snapshot ID.
+            NeedsSimilarityRefresh = reviews is not null && first.SimilarityId is null
+        };
     }
 
     private static SimilarPhotoGroup[]? RestoreReviews(List<(string Path, SavedCandidate Candidate)> candidates)
@@ -64,19 +76,21 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
         var reviews = new List<SimilarPhotoGroup>();
         foreach (var group in candidates.GroupBy(item => item.Candidate.Group).OrderBy(group => group.Key))
         {
-            var stars = group.First().Candidate.Stars;
-            if (group.Count() < 2 || group.Any(item => item.Candidate.Stars != stars))
+            if (group.Count() < 2)
                 return null;
 
             var photos = group.OrderBy(item => item.Candidate.Rank ?? int.MaxValue)
                 .ThenBy(item => item.Path, Paths)
-                .Select(item => new ReviewPhoto(item.Path, item.Candidate.Rank, item.Candidate.Score)).ToArray();
+                .Select(item => new ReviewPhoto(item.Path, item.Candidate.Rank, item.Candidate.Score, item.Candidate.Stars,
+                    item.Candidate.Variance)).ToArray();
             var kept = group.Where(item => item.Candidate.Keep == true).Select(item => item.Path).ToArray();
             var decisionId = group.First().Candidate.DecisionId;
-            reviews.Add(new(group.Key, stars, photos)
+            var decided = decisionId.HasValue &&
+                group.All(item => item.Candidate.Keep.HasValue && item.Candidate.DecisionId == decisionId);
+            reviews.Add(new(group.Key, group.Max(item => item.Candidate.Stars), photos)
             {
-                KeptPaths = decisionId.HasValue &&
-                    group.All(item => item.Candidate.Keep.HasValue && item.Candidate.DecisionId == decisionId) ? kept : null
+                KeptPaths = decided ? kept : null,
+                PreviousKeptPaths = !decided && group.Any(item => item.Candidate.Keep.HasValue) ? kept : null
             });
         }
         return reviews.ToArray();
