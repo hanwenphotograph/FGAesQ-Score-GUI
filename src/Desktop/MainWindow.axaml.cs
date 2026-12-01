@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Inference.Previews;
 using Fgaesq.Desktop.Metadata;
 using Fgaesq.Desktop.Workspace;
 
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<PhotoGroup> groups = Array.Empty<PhotoGroup>();
     private IReadOnlyList<RankRow> ranked = Array.Empty<RankRow>();
     private readonly FgaWorker? worker;
+    private readonly PreviewCache? previews;
     private readonly PhotoRatingWriter? ratingWriter;
     private CancellationTokenSource? currentRank;
     private CancellationTokenSource? currentPreview;
@@ -35,6 +37,7 @@ public partial class MainWindow : Window
         {
             var package = PackageLayout.Find();
             worker = new FgaWorker(package);
+            previews = new PreviewCache(worker);
             var exifTool = Path.Combine(package.Root, "runtime", "exiftool", "exiftool.exe");
             if (File.Exists(exifTool))
                 ratingWriter = new PhotoRatingWriter(exifTool);
@@ -51,7 +54,7 @@ public partial class MainWindow : Window
             currentRank?.Cancel();
             currentPreview?.Cancel();
             ClearPreview();
-            SetSimilarGroups(null);
+            previews?.Dispose();
         };
     }
 
@@ -160,19 +163,29 @@ public partial class MainWindow : Window
         OpenOriginal.IsEnabled = true;
         PreviewCaption.Text = photo.Name;
         PreviewHint.Text = "正在加载…";
-        if (worker is null)
+        if (previews is null)
             return;
 
         using var cancellation = new CancellationTokenSource();
         currentPreview = cancellation;
         try
         {
-            using var image = await worker.GetPreviewAsync(photo.Path, cancellation.Token);
-            if (!cancellation.IsCancellationRequested)
+            var frame = await previews.GetAsync(photo.Path, cancellation.Token);
+            if (frame is null)
             {
-                PreviewImage.Source = new Bitmap(image);
-                PreviewHint.Text = "";
+                if (!cancellation.IsCancellationRequested)
+                    PreviewHint.Text = "此照片无法预览";
+                return;
             }
+
+            var bitmap = await Task.Run(() => PreviewBitmap.Decode(frame, 1440), cancellation.Token);
+            if (cancellation.IsCancellationRequested)
+            {
+                bitmap.Dispose();
+                return;
+            }
+            PreviewImage.Source = bitmap;
+            PreviewHint.Text = "";
         }
         catch (OperationCanceledException) { }
         catch (Exception)

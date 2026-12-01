@@ -43,7 +43,11 @@ internal sealed partial class WorkspaceState
             }).ToArray();
             directory.Config = directory.Config with
             {
-                Run = run with { Photos = photos, SimilarityComplete = true, SimilaritySkipped = skipped, SimilarityId = similarityId }
+                Run = run with
+                {
+                    Photos = photos, SimilarityComplete = true, SimilaritySkipped = skipped,
+                    SimilarityId = similarityId, SimilarityVersion = SavedRun.CurrentSimilarityVersion
+                }
             };
         }
         Results = Results with { Reviews = reviews, SimilaritySkipped = skipped, NeedsSimilarityRefresh = false };

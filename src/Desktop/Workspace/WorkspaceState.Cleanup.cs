@@ -11,35 +11,56 @@ internal sealed record CleanupResult(IReadOnlyList<PhotoGroup> Groups, int Moved
 
 internal sealed partial class WorkspaceState
 {
-    public CleanupPhoto[] GetCleanupPhotos()
+    public CleanupPhoto[] GetCleanupPhotos(IReadOnlySet<string> exclusions)
     {
         if (Results is not { } results)
             return [];
 
-        var statuses = new Dictionary<string, PhotoReviewStatus>(Paths);
+        var rejected = new HashSet<string>(Paths);
+        var similarityChoices = ReadSavedReviewChoices().ToDictionary(choice => choice.Path, choice => choice.Keep, Paths);
+        var warnings = results.Rows.Where(row => RatingSampling.HasWarning(row.Variance))
+            .Select(row => row.Path).ToHashSet(Paths);
         if (results.Reviews is { } reviews)
         {
             foreach (var group in reviews)
             {
-                var kept = group.KeptPaths?.ToHashSet(Paths);
+                var kept = (group.KeptPaths ?? group.PreviousKeptPaths)?.ToHashSet(Paths);
                 foreach (var photo in group.Photos)
-                    statuses[photo.Path] = kept is null ? PhotoReviewStatus.Pending :
-                        kept.Contains(photo.Path) ? PhotoReviewStatus.Kept : PhotoReviewStatus.NotKept;
+                {
+                    var keep = kept?.Contains(photo.Path) == true;
+                    if (group.KeptPaths is not null || keep)
+                        similarityChoices[photo.Path] = keep;
+                    else
+                        similarityChoices.TryAdd(photo.Path, false);
+                    if (group.KeptPaths is not null && !keep)
+                        rejected.Add(photo.Path);
+                    if (RatingSampling.HasWarning(photo.Variance))
+                        warnings.Add(photo.Path);
+                }
             }
         }
 
-        var fallback = results.Reviews is null ? PhotoReviewStatus.AnalysisIncomplete : PhotoReviewStatus.Ungrouped;
-        return results.GetRatings().Select(photo => new CleanupPhoto(photo.Path, photo.Stars,
-            statuses.GetValueOrDefault(photo.Path, fallback))).ToArray();
+        var rated = results.GetRatings();
+        var ratedPaths = rated.Select(photo => photo.Path).ToHashSet(Paths);
+        var unratedExcluded = directories.SelectMany(directory => directory.Photos)
+            .Where(photo => exclusions.Contains(photo.Path) && !ratedPaths.Contains(photo.Path));
+        CleanupPhoto CreatePhoto(string path, int stars) => new(path, stars,
+            rejected.Contains(path), warnings.Contains(path))
+        {
+            SimilarityKeep = similarityChoices.TryGetValue(path, out var keep) ? keep : null
+        };
+        return rated.Select(photo => CreatePhoto(photo.Path, photo.Stars))
+            .Concat(unratedExcluded.Select(photo => CreatePhoto(photo.Path, 0)))
+            .Where(photo => photo.SimilarityKeep != true).ToArray();
     }
 
     [SupportedOSPlatform("windows")]
-    public Task<CleanupResult> CleanupAsync(IReadOnlyList<PhotoGroup> groups, IReadOnlyList<CleanupPhoto> selection)
+    public Task<CleanupResult> CleanupAsync(IReadOnlyList<PhotoGroup> groups, CleanupRequest request)
     {
         var completion = new TaskCompletionSource<CleanupResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { completion.SetResult(Cleanup(groups, selection)); }
+            try { completion.SetResult(Cleanup(groups, request)); }
             catch (Exception error) { completion.SetException(error); }
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
@@ -48,7 +69,7 @@ internal sealed partial class WorkspaceState
     }
 
     [SupportedOSPlatform("windows")]
-    private CleanupResult Cleanup(IReadOnlyList<PhotoGroup> groups, IReadOnlyList<CleanupPhoto> selection)
+    private CleanupResult Cleanup(IReadOnlyList<PhotoGroup> groups, CleanupRequest request)
     {
         var active = directories.Where(directory => directory.Photos.Length > 0).OrderBy(directory => directory.Path, Paths).ToArray();
         var locks = new List<IDisposable>(active.Length);
@@ -63,7 +84,7 @@ internal sealed partial class WorkspaceState
                     throw new IOException($"请先重新导入工作目录并保存当前结果 · {directory.Path}");
             }
 
-            return RecycleSelected(groups, active, selection);
+            return RecycleSelected(groups, active, request);
         }
         finally
         {
@@ -74,26 +95,34 @@ internal sealed partial class WorkspaceState
 
     [SupportedOSPlatform("windows")]
     private CleanupResult RecycleSelected(IReadOnlyList<PhotoGroup> groups, DirectoryEntry[] active,
-        IReadOnlyList<CleanupPhoto> selection)
+        CleanupRequest request)
     {
-        var stamps = active.SelectMany(directory => directory.Config!.Run!.Photos
-                .Select(photo => (Path: Path.Combine(directory.Path, photo.Name), photo.Stamp)))
-            .ToDictionary(item => item.Path, item => item.Stamp, Paths);
+        var savedPhotos = active.SelectMany(directory => directory.Config!.Run!.Photos
+                .Select(photo => (Path: Path.Combine(directory.Path, photo.Name), Photo: photo)))
+            .ToDictionary(item => item.Path, item => item.Photo, Paths);
+        var excluded = ReadCleanupExclusions(active);
+        var candidates = GetCleanupPhotos(excluded).ToDictionary(photo => photo.Path, Paths);
         var failures = new List<CleanupFailure>();
         var moved = new HashSet<string>(Paths);
         using var recycleBin = new WindowsRecycleBin();
-        foreach (var photo in selection)
+        foreach (var path in request.Paths.Distinct(Paths))
         {
             try
             {
-                if (stamps.GetValueOrDefault(photo.Path) is not { } stamp || stamp != FileStamp.Read(photo.Path))
+                var saved = savedPhotos.GetValueOrDefault(path);
+                if (saved?.GetKeepChoice() == true)
+                    throw new IOException("照片已选作保留");
+                if (saved?.Stamp is not { } stamp || stamp != FileStamp.Read(path))
                     throw new IOException("照片已变动或无法读取");
-                recycleBin.Send(photo.Path);
-                moved.Add(photo.Path);
+                var manuallyExcluded = excluded.Contains(path);
+                if (!candidates.TryGetValue(path, out var photo) || !request.Criteria.Matches(photo, manuallyExcluded))
+                    throw new IOException(manuallyExcluded ? "照片已移出删除池" : "照片不符合当前清理条件");
+                recycleBin.Send(path);
+                moved.Add(path);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
             {
-                failures.Add(new(photo.Path, error.Message));
+                failures.Add(new(path, error.Message));
             }
         }
 

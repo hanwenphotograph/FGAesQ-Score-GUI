@@ -2,22 +2,25 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:review="using:Fgaesq.Desktop.Review"
              xmlns:zoom="using:Fgaesq.Desktop.Review.Zoom"
-             x:Class="Fgaesq.Desktop.Review.ReviewPhotoCell" x:DataType="review:ReviewPhotoChoice">
+             x:Class="Fgaesq.Desktop.Review.ReviewPhotoCell" x:DataType="review:PhotoCardChoice">
   <UserControl.Styles>
     <Style Selector="Border.review-card">
       <Setter Property="BorderBrush" Value="#2A3738" />
     </Style>
-    <Style Selector="Border.review-card.kept">
+    <Style Selector="Border.review-card.selected">
       <Setter Property="BorderBrush" Value="{DynamicResource PhotoAccentBrush}" />
+    </Style>
+    <Style Selector="Border.review-card.excluded Border.preview">
+      <Setter Property="Opacity" Value="0.55" />
     </Style>
   </UserControl.Styles>
 
-  <Border x:Name="PhotoCard" Classes="review-card" Classes.kept="{Binding #KeepPhoto.IsChecked}"
+  <Border x:Name="PhotoCard" Classes="review-card" Classes.selected="{Binding IsSelected}" Classes.excluded="{Binding HasExclusionStatus}"
           Background="#182224" BorderThickness="2" CornerRadius="10" Padding="6"
           Tapped="OnCardTapped" DoubleTapped="OnCardTapped" ContextRequested="OnCardContextRequested"
           ToolTip.Tip="{Binding Path}">
     <Grid RowDefinitions="*,Auto" RowSpacing="5">
-      <Border Background="#0F1618" ClipToBounds="True" CornerRadius="6">
+      <Border Classes="preview" Background="#0F1618" ClipToBounds="True" CornerRadius="6">
         <Grid>
           <TextBlock x:Name="PreviewHint" Text="正在加载预览…" Foreground="#9FB1AE"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -34,13 +37,13 @@
         <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="8" VerticalAlignment="Center">
           <TextBlock x:Name="PhotoStars" Text="{Binding StarsLabel}" Foreground="#E9C677" FontSize="13"
                      FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="按本次导入批次的初评分数换算星级" />
-          <TextBlock x:Name="PhotoScore" Text="{Binding AiScoreLabel}" Foreground="{Binding ScoreBrush}"
+          <TextBlock x:Name="PhotoScore" Text="{Binding AiScoreLabel}" Foreground="{Binding ScoreBrush}" IsVisible="{Binding HasAiScore}"
                      FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                      ToolTip.Tip="数字为相似组逐对比较得分，颜色按初评分在整个工作区中的分位显示" />
           <TextBlock Text="⚠" Foreground="#FFC875" FontSize="14" VerticalAlignment="Center" IsVisible="{Binding HasScoreWarning}"
                      ToolTip.Tip="{Binding ScoreWarning}" AutomationProperties.Name="{Binding ScoreWarning}" />
         </WrapPanel>
-        <CheckBox x:Name="KeepPhoto" Grid.Row="1" Grid.Column="1" Content="保留" IsChecked="{Binding IsKept, Mode=TwoWay}"
+        <CheckBox x:Name="SelectPhoto" Grid.Row="1" Grid.Column="1" Content="{Binding SelectionLabel}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
                   VerticalAlignment="Center" />
         <Button x:Name="ZoomButton" Grid.Row="1" Grid.Column="2" Width="34" Height="34" Padding="8"
                 IsEnabled="False" Click="OnZoom" VerticalAlignment="Center"
@@ -49,6 +52,11 @@
                 Data="M 16 10 A 6 6 0 1 1 4 10 A 6 6 0 0 1 16 10 Z M 14.5 14.5 L 21 21" />
         </Button>
       </Grid>
+      <Border x:Name="ExcludedBadge" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="#E6101719" CornerRadius="8" Padding="14,8" IsHitTestVisible="False"
+              IsVisible="{Binding HasExclusionStatus}">
+        <TextBlock Text="{Binding ExclusionStatus}" Foreground="#F4FAF8" FontSize="24" FontWeight="Bold" />
+      </Border>
     </Grid>
   </Border>
 </UserControl>

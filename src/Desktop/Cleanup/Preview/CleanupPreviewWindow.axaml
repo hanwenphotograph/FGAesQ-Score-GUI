@@ -1,0 +1,65 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Fgaesq.Desktop.Cleanup.Preview"
+        x:Class="Fgaesq.Desktop.Cleanup.Preview.CleanupPreviewWindow"
+        Title="预览删除内容" Width="1120" Height="760" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterOwner" Background="#101719" Foreground="#E8F0EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.heading">
+      <Setter Property="Margin" Value="0,6,0,10" />
+      <Setter Property="Padding" Value="4,3" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="18" RowSpacing="12">
+    <StackPanel Spacing="3">
+      <TextBlock Text="预览删除内容" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="勾选照片后可移出或加回删除池。右键或点击放大镜查看，按住 Ctrl 并滚动可缩放卡片。"
+                 Foreground="#9FB1AE" TextWrapping="Wrap" />
+    </StackPanel>
+    <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto" AutomationProperties.Name="按删除原因分组的照片">
+      <ItemsControl x:Name="PreviewRows" Margin="0,0,8,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+          <DataTemplate DataType="local:CleanupPreviewHeading" x:DataType="local:CleanupPreviewHeading">
+            <Button Classes="heading" CommandParameter="{Binding}"
+                    Click="OnToggleSection" AutomationProperties.Name="{Binding ToggleLabel}"
+                    Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <Grid ColumnDefinitions="13,Auto,*" ColumnSpacing="8">
+                <TextBlock Text="{Binding Arrow}" Foreground="{DynamicResource PhotoAccentBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="heading" Foreground="{DynamicResource PhotoAccentBrush}"
+                           FontWeight="SemiBold" />
+                <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="#47605A" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
+    </ScrollViewer>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <StackPanel VerticalAlignment="Center" Spacing="3">
+        <TextBlock x:Name="PoolSummary" Foreground="{DynamicResource PhotoAccentBrush}" TextWrapping="Wrap" />
+        <TextBlock x:Name="PreviewStatus" Foreground="#FFC875" TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8">
+        <Button x:Name="ExcludeSelected" Content="移出删除池" IsEnabled="False" Click="OnExclude" />
+        <Button x:Name="RestoreSelected" Content="加回删除池" IsEnabled="False" Click="OnRestore"
+                ToolTip.Tip="取消手动排除，符合当前清理条件的照片会进入删除池" />
+        <Button x:Name="ReturnToFilters" Content="返回筛选" IsCancel="True" Click="OnBack" />
+        <Button x:Name="RecyclePhotos" Classes="accent" Content="移入回收站" IsEnabled="False" Click="OnRecycle" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

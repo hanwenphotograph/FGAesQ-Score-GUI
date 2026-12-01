@@ -5,7 +5,7 @@ import json
 import os
 import struct
 
-from PIL import Image
+from PIL import ExifTags, Image
 
 from photos import decode
 
@@ -29,3 +29,19 @@ def preload(source, output):
                 output.write(struct.pack("<III", len(data), width, height))
                 output.write(data)
                 output.flush()
+
+
+def oriented_size(path):
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+            if image.getexif().get(ExifTags.Base.Orientation) in (5, 6, 7, 8):
+                return height, width
+            return width, height
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return 0, 0
+
+
+def write_sizes(source, output):
+    for path in json.load(source):
+        output.write(struct.pack("<II", *oriented_size(path)))

@@ -5,18 +5,23 @@
         Title="条件清理" Width="500" Height="510" MinWidth="440" MinHeight="435"
         WindowStartupLocation="CenterOwner" Background="#101719" Foreground="#E8F0EF"
         FontFamily="Segoe UI, Microsoft YaHei UI">
-  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="20" RowSpacing="12">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="20" RowSpacing="12">
     <StackPanel Spacing="4">
-      <TextBlock Text="星级" FontWeight="SemiBold" />
+      <TextBlock Text="保留星级" FontWeight="SemiBold" ToolTip.Tip="全部取消勾选时停用星级条件" />
       <WrapPanel x:Name="RatingOptions" Orientation="Horizontal" ItemSpacing="12" />
     </StackPanel>
     <StackPanel Grid.Row="1" Spacing="4">
-      <TextBlock Text="复核状态" FontWeight="SemiBold" />
-      <WrapPanel x:Name="StatusOptions" Orientation="Horizontal" ItemSpacing="12" />
+      <TextBlock Text="相似组" FontWeight="SemiBold" />
+      <CheckBox x:Name="IncludeRejectedDuplicates" Content="重复且未保留" IsChecked="True" />
     </StackPanel>
-    <TextBlock x:Name="MatchCount" Grid.Row="2" Foreground="{DynamicResource PhotoAccentBrush}" />
-    <ListBox x:Name="Matches" Grid.Row="3" Background="#182224" CornerRadius="8"
-             AutomationProperties.Name="将移入回收站的照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Grid.Row="2" Spacing="4">
+      <TextBlock Text="已复核且未保留，或星级不在保留范围内，即可匹配清理条件。" Foreground="#9FB1AE" TextWrapping="Wrap" />
+      <CheckBox x:Name="ExcludeHighVariance" Content="排除波动较大" IsChecked="True"
+                ToolTip.Tip="排除初评分或组内评分标记为波动较大的照片" />
+    </StackPanel>
+    <TextBlock x:Name="MatchCount" Grid.Row="3" Foreground="{DynamicResource PhotoAccentBrush}" TextWrapping="Wrap" />
+    <ListBox x:Name="Matches" Grid.Row="4" Background="#182224" CornerRadius="8"
+             AutomationProperties.Name="匹配筛选条件的照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
           <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -31,9 +36,9 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
-    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="取消" IsCancel="True" Click="OnCancel" />
-      <Button x:Name="RecyclePhotos" Classes="accent" Content="移入回收站" Click="OnRecycle" IsEnabled="False" />
+      <Button x:Name="PreviewMatches" Classes="accent" Content="预览删除内容" Click="OnPreview" IsEnabled="False" />
     </StackPanel>
   </Grid>
 </Window>

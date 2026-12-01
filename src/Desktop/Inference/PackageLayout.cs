@@ -5,11 +5,16 @@ internal sealed record PackageLayout(string Root, string Python, string Worker, 
     public static PackageLayout Find()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "Inference")))
+        var source = Path.Combine(root.FullName, "inference");
+        var installed = Directory.Exists(source);
+        var rootMarker = installed ? "runtime" : Path.Combine("src", "Inference");
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, rootMarker)))
             root = root.Parent;
 
         if (root is null)
-            throw new DirectoryNotFoundException("找不到整合包目录，请保留 app、src、runtime 和 models 的相对位置。");
+            throw new DirectoryNotFoundException("找不到运行目录，请将 app、runtime 和 models 放在同一目录下。");
+        if (!installed)
+            source = Path.Combine(root.FullName, "src", "Inference");
 
         var runtime = Path.Combine(root.FullName, "runtime");
         var python = Directory.Exists(runtime)
@@ -21,10 +26,9 @@ internal sealed record PackageLayout(string Root, string Python, string Worker, 
         if (python is null)
             throw new FileNotFoundException("整合包内的 Python 运行时缺失。");
 
-        var source = Path.Combine(root.FullName, "src", "Inference");
         return new(root.FullName, python, Required(Path.Combine(source, "rank.py")),
             Required(Path.Combine(source, "preview.py")),
-            Required(Path.Combine(root.FullName, "models", "FGAesQ.pt")));
+            Path.Combine(root.FullName, "models", "FGAesQ.pt"));
     }
 
     private static string Required(string path) => File.Exists(path)

@@ -17,7 +17,10 @@ internal sealed record SavedPhoto(string Name, FileStamp? Stamp, string? SeriesK
 }
 internal sealed record SavedRun(Guid Id, string Mode, int DirectoryCount, SavedPhoto[] Photos,
     bool SimilarityComplete = false, int SimilaritySkipped = 0, Guid? SimilarityId = null, int RatingPasses = 1,
-    PhotoRatingRange? RatingRange = null);
+    PhotoRatingRange? RatingRange = null, int SimilarityVersion = 0)
+{
+    public const int CurrentSimilarityVersion = 1;
+}
 internal sealed record DirectoryConfig(int Version, WorkspaceSettings Settings, SavedRun? Run = null, Guid? Revision = null);
 
 internal sealed record FileStamp(long Length, long LastWriteTicks)
@@ -92,7 +95,7 @@ internal static class DirectoryStateFile
         using var writeLock = AcquireWriteLock(directory);
         RequireUnchanged(directory, saved);
         var updated = state with { Revision = Guid.NewGuid() };
-        WriteAtomically(directory, updated, replace: saved is not null);
+        WriteAtomically(Path.Combine(directory, FileName), updated, Json, replace: saved is not null);
         return updated;
     }
 
@@ -135,15 +138,14 @@ internal static class DirectoryStateFile
         catch (AbandonedMutexException) { return true; }
     }
 
-    private static void WriteAtomically(string directory, DirectoryConfig state, bool replace)
+    internal static void WriteAtomically<T>(string path, T state, JsonSerializerOptions options, bool replace)
     {
-        var path = Path.Combine(directory, FileName);
-        var temporary = Path.Combine(directory, $"{FileName}.{Guid.NewGuid():N}.tmp");
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             using (var file = new FileStream(temporary, FileMode.CreateNew))
             {
-                JsonSerializer.Serialize(file, state, Json);
+                JsonSerializer.Serialize(file, state, options);
                 file.Flush(flushToDisk: true);
             }
             File.Move(temporary, path, overwrite: replace);

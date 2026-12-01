@@ -47,6 +47,10 @@ internal sealed partial class FgaWorker(PackageLayout package)
         string request, Action<WorkerEvent> progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(package.Checkpoint))
+            throw new FileNotFoundException($"找不到模型权重，请将 FGAesQ.pt 放到 {Path.GetDirectoryName(package.Checkpoint)}。",
+                package.Checkpoint);
+
         var start = MakeStartInfo(package.Worker, package.Checkpoint);
         start.RedirectStandardInput = true;
         start.StandardInputEncoding = new UTF8Encoding(false);
@@ -89,30 +93,6 @@ internal sealed partial class FgaWorker(PackageLayout package)
             try { await writeTask; }
             catch (IOException) { }
             catch (OperationCanceledException) { }
-        }
-    }
-
-    public async Task<MemoryStream> GetPreviewAsync(string path, CancellationToken cancellationToken)
-    {
-        using var process = Process.Start(MakeStartInfo(package.Preview, path))
-            ?? throw new InvalidOperationException("无法打开预览。");
-        using var registration = cancellationToken.Register(() => Stop(process));
-        var errorTask = process.StandardError.ReadToEndAsync();
-        var output = new MemoryStream();
-        try
-        {
-            await process.StandardOutput.BaseStream.CopyToAsync(output, cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-            var diagnostics = await errorTask;
-            if (process.ExitCode != 0)
-                throw new IOException(GetLastDiagnostic(diagnostics));
-            output.Position = 0;
-            return output;
-        }
-        catch
-        {
-            output.Dispose();
-            throw;
         }
     }
 

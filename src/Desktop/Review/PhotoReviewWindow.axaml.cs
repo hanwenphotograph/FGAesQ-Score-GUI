@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Fgaesq.Desktop.Inference;
-using Fgaesq.Desktop.Review.Imaging;
+using Fgaesq.Desktop.Inference.Previews;
 
 namespace Fgaesq.Desktop.Review;
 
@@ -11,7 +11,7 @@ public partial class PhotoReviewWindow : Window
 {
     private readonly SimilarPhotoGroup[] groups = [];
     private readonly Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>>? saveDecision;
-    private readonly ReviewImageCache? images;
+    private readonly PreviewCache? images;
     private readonly IReadOnlyDictionary<string, IBrush> scoreColors = new Dictionary<string, IBrush>();
     private readonly Dictionary<int, ReviewPhotoChoice[]> drafts = new();
     private ReviewPhotoChoice[] choices = [];
@@ -22,7 +22,7 @@ public partial class PhotoReviewWindow : Window
 
     public PhotoReviewWindow() => InitializeComponent();
 
-    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, IReadOnlyList<RankRow> workspaceRows, ReviewImageCache? images,
+    internal PhotoReviewWindow(SimilarPhotoGroup[] groups, IReadOnlyList<RankRow> workspaceRows, PreviewCache? images,
         Func<SimilarPhotoGroup, IReadOnlyList<string>, Task<string?>> saveDecision) : this()
     {
         this.groups = groups;
@@ -66,7 +66,7 @@ public partial class PhotoReviewWindow : Window
         PhotoGrid.Children.Clear();
         PhotoGrid.SetAspects(Enumerable.Repeat(1.5, choices.Length).ToArray());
         foreach (var choice in choices)
-            PhotoGrid.Children.Add(new ReviewPhotoCell(choice, images, OpenZoom));
+            PhotoGrid.Children.Add(new ReviewPhotoCell(choice, images is null ? null : images.GetAsync, OpenZoom));
         ReviewScroll.Offset = default;
         _ = MeasurePhotosAsync(choices);
         GroupTitle.Text = $"{group.StarsLabel} · {group.Photos.Length} 张相似照片";
@@ -105,7 +105,7 @@ public partial class PhotoReviewWindow : Window
         if (index < 0 || saving || saveDecision is null)
             return;
 
-        var kept = choices.Where(photo => photo.IsKept).Select(photo => photo.Path).ToArray();
+        var kept = choices.Where(photo => photo.IsSelected).Select(photo => photo.Path).ToArray();
         if (kept.Length == 0 && !confirmingEmpty)
         {
             confirmingEmpty = true;
@@ -169,9 +169,9 @@ public partial class PhotoReviewWindow : Window
         measuringPhotos = request;
         try
         {
-            var frames = await Task.WhenAll(photos.Select(photo => images.GetAsync(photo.Path, request.Token)));
+            var aspects = await images.GetAspectsAsync(photos.Select(photo => photo.Path).ToArray(), request.Token);
             if (!request.IsCancellationRequested)
-                PhotoGrid.SetAspects(frames.Select(frame => frame is null ? 1.5 : (double)frame.Width / frame.Height).ToArray());
+                PhotoGrid.SetAspects(aspects.Select(aspect => aspect > 0 ? aspect : 1.5).ToArray());
         }
         catch (OperationCanceledException) { }
         finally
@@ -181,18 +181,13 @@ public partial class PhotoReviewWindow : Window
         }
     }
 
-    private async void OpenZoom(ReviewPhotoChoice choice, PreviewFrame frame)
+    private async void OpenZoom(string name, PreviewFrame frame)
     {
         if (openingZoom)
             return;
 
         openingZoom = true;
-        try
-        {
-            using var bitmap = await Task.Run(() => ReviewImageCache.Decode(frame, Math.Max(frame.Width, frame.Height)));
-            if (IsVisible)
-                await new PhotoZoomWindow(choice.Name, bitmap).ShowDialog(this);
-        }
+        try { await PhotoZoomWindow.OpenAsync(this, name, frame); }
         catch (Exception error) { SaveStatus.Text = $"无法放大照片 · {error.Message}"; }
         finally { openingZoom = false; }
     }

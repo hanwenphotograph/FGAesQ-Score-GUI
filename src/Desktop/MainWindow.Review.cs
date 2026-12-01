@@ -1,13 +1,11 @@
 using Avalonia.Interactivity;
 using Fgaesq.Desktop.Review;
-using Fgaesq.Desktop.Review.Imaging;
 
 namespace Fgaesq.Desktop;
 
 public partial class MainWindow
 {
     private SimilarPhotoGroup[]? similarGroups;
-    private ReviewImageCache? reviewImages;
     private int similaritySkipped;
     private int ReviewedGroupCount => similarGroups?.Count(group => group.KeptPaths is not null) ?? 0;
 
@@ -58,13 +56,7 @@ public partial class MainWindow
 
         try
         {
-            if (reviewImages is null && worker is not null)
-            {
-                var first = Math.Max(0, Array.FindIndex(groups, group => group.KeptPaths is null));
-                reviewImages = new ReviewImageCache(worker, groups.Skip(first).Concat(groups.Take(first).Reverse()));
-            }
-
-            var dialog = new PhotoReviewWindow(groups, ranked, reviewImages,
+            var dialog = new PhotoReviewWindow(groups, ranked, previews,
                 (group, kept) => Task.Run(() => activeWorkspace.SaveDecision(group, kept)));
             dialog.DecisionSaved += UpdateReviewCount;
             await dialog.ShowDialog(this);
@@ -85,8 +77,6 @@ public partial class MainWindow
         if (groups == similarGroups)
             return;
 
-        reviewImages?.Dispose();
-        reviewImages = null;
         similarGroups = groups;
         UpdateReviewCount();
     }

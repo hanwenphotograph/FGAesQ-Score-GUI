@@ -1,24 +1,40 @@
+using System.Runtime.Versioning;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Fgaesq.Desktop.Cleanup;
 using Fgaesq.Desktop.Inference;
+using Fgaesq.Desktop.Workspace;
 
 namespace Fgaesq.Desktop;
 
 public partial class MainWindow
 {
     private bool cleaning;
+    private bool cleanupOpen;
 
     private async void OnConditionalCleanup(object? sender, RoutedEventArgs args)
     {
-        if (!OperatingSystem.IsWindows() || !ConditionalCleanup.IsEnabled || workspace is not { } activeWorkspace)
+        if (!OperatingSystem.IsWindows() || cleanupOpen || !ConditionalCleanup.IsEnabled || workspace is not { } activeWorkspace)
             return;
 
+        cleanupOpen = true;
+        try { await CleanupPhotosAsync(activeWorkspace); }
+        finally { cleanupOpen = false; }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private async Task CleanupPhotosAsync(WorkspaceState activeWorkspace)
+    {
         try
         {
-            var dialog = new PhotoCleanupWindow(activeWorkspace.GetCleanupPhotos());
-            var selection = await dialog.ShowDialog<CleanupPhoto[]?>(this);
-            if (selection is not { Length: > 0 } || !IsVisible)
+            var exclusions = await Task.Run(activeWorkspace.ReadCleanupExclusions);
+            if (!IsVisible || !ConditionalCleanup.IsEnabled || workspace != activeWorkspace)
+                return;
+
+            var dialog = new PhotoCleanupWindow(activeWorkspace.GetCleanupPhotos(exclusions), previews, exclusions,
+                (paths, excluded) => Task.Run(() => activeWorkspace.SaveCleanupExclusions(paths, excluded)));
+            var request = await dialog.ShowDialog<CleanupRequest?>(this);
+            if (request is not { Paths.Length: > 0 } || !IsVisible)
                 return;
 
             cleaning = true;
@@ -28,11 +44,13 @@ public partial class MainWindow
             WorkProgress.IsVisible = true;
             WorkProgress.IsIndeterminate = true;
             ToolTip.SetTip(StatusLabel, null);
-            SetWorkspaceStatus($"正在将 {selection.Length:N0} 张照片移入回收站…");
+            SetWorkspaceStatus($"正在将 {request.Paths.Length:N0} 张照片移入回收站…");
 
             await activePreview;
             SetSimilarGroups(null);
-            var result = await activeWorkspace.CleanupAsync(groups, selection);
+            var currentGroups = groups;
+            Task<CleanupResult> RecycleAsync() => activeWorkspace.CleanupAsync(currentGroups, request);
+            var result = previews is null ? await RecycleAsync() : await previews.WithoutPreloadingAsync(RecycleAsync);
             groups = result.Groups;
             PresentWorkspace();
 
@@ -48,8 +66,11 @@ public partial class MainWindow
         }
         catch (Exception error)
         {
-            SetSimilarGroups(activeWorkspace.Results?.Reviews);
-            SetWorkspaceStatus($"条件清理失败 · {error.Message}");
+            if (workspace == activeWorkspace)
+            {
+                SetSimilarGroups(activeWorkspace.Results?.Reviews);
+                SetWorkspaceStatus($"条件清理失败 · {error.Message}");
+            }
         }
         finally
         {

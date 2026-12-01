@@ -1,8 +1,10 @@
 # FGAesQ 项目发布规范
 
-- 发布目标固定为项目根目录的 `app`。每次发布都覆盖这里的旧版，保证 `Open FGAesQ.cmd` 和 `FGAesQ.cmd` 启动本次发布的程序。
+- 发布即更新本地安装。默认目标为项目根目录的 `app`，覆盖安装桌面程序、命令行和 `app\inference` 中的 Python 推理代码，供 `Open FGAesQ.cmd` 和 `FGAesQ.cmd` 启动。
 - 使用 `dotnet publish .\src\Desktop\FGAesQ.csproj -c Release` 和项目默认的 `PublishDir`。独立目录只用于构建验证或保存回滚备份。
-- 发布完成后检查 `app\FGAesQ.exe` 和 `app\FGAesQ.Cli.exe`。便携 ZIP 按现有打包配置生成到 `bin\Release-Archives`。
+- 发布完成后检查 `app\FGAesQ.exe` 和 `app\FGAesQ.Cli.exe`。
+- `models\FGAesQ.pt` 独立存放，程序更新时直接复用。运行依赖存放在 `runtime`。
+- 常规发布不归档。仅在明确需要便携程序 ZIP 时添加 `-p:CreatePortableArchive=true`，压缩包输出到 `bin\Release-Archives`，模型权重单独提供。
 
 ## 后台操作
 

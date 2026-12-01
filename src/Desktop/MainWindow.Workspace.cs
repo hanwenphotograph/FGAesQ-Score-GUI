@@ -48,6 +48,7 @@ public partial class MainWindow
             }
             finally { restoringWorkspace = false; }
             PresentWorkspace();
+            previews?.Preload(imported.Selection.SelectMany(group => group.Paths));
         }
         finally { SetBusy(false); }
     }

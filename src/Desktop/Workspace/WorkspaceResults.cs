@@ -28,6 +28,7 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
         var candidates = new List<(string Path, SavedCandidate Candidate)>();
         var skipped = 0;
         var comparisonFinished = true;
+        var comparisonCurrent = true;
         var series = first.Mode == "series";
         foreach (var (inputs, run) in active)
         {
@@ -57,6 +58,7 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
                     candidates.Add((input.Path, candidate));
             }
             comparisonFinished &= run.SimilarityComplete && run.SimilarityId == first.SimilarityId;
+            comparisonCurrent &= run.SimilarityId is not null && run.SimilarityVersion == SavedRun.CurrentSimilarityVersion;
         }
 
         var ordered = rows.OrderBy(item => item.Group).ThenBy(item => item.Row.Rank)
@@ -66,8 +68,7 @@ internal sealed record WorkspaceResults(string Mode, RankRow[] Rows, int Skipped
         {
             RatingPasses = first.RatingPasses,
             RatingRange = first.RatingRange,
-            // The older, same-star analysis did not give its saved groups a snapshot ID.
-            NeedsSimilarityRefresh = reviews is not null && first.SimilarityId is null
+            NeedsSimilarityRefresh = reviews is not null && !comparisonCurrent
         };
     }
 

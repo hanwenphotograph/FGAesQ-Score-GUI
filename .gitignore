@@ -15,3 +15,5 @@ __pycache__/
 # Per-directory photo ranking and review state
 .fgaesq.json
 .fgaesq.json.*.tmp
+.fgaesq-cleanup.json
+.fgaesq-cleanup.json.*.tmp

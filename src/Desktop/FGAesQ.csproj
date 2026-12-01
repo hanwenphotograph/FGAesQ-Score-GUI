@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\FGAesQ.ico" />
+    <Content Include="..\Inference\**\*.py" Link="inference\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
   </ItemGroup>
@@ -44,7 +46,7 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="ArchivePortablePackage" AfterTargets="Publish" Condition="'$(SkipPortableArchive)' != 'true'">
+  <Target Name="ArchivePortablePackage" AfterTargets="Publish" Condition="'$(CreatePortableArchive)' == 'true'">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Packaging\Archive.ps1&quot; -PublishDirectory &quot;$(PublishDir).&quot; -RuntimeIdentifier &quot;$(RuntimeIdentifier)&quot;" />
   </Target>
 </Project>

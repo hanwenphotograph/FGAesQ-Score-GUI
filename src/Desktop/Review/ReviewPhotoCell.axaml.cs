@@ -7,29 +7,29 @@ using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Fgaesq.Desktop.Inference;
-using Fgaesq.Desktop.Review.Imaging;
+using Fgaesq.Desktop.Inference.Previews;
 
 namespace Fgaesq.Desktop.Review;
 
 public partial class ReviewPhotoCell : UserControl
 {
-    private readonly ReviewPhotoChoice? choice;
-    private readonly ReviewImageCache? cache;
-    private readonly Action<ReviewPhotoChoice, PreviewFrame>? zoom;
+    private readonly PhotoCardChoice? choice;
+    private readonly Func<string, CancellationToken, Task<PreviewFrame?>>? loadPreview;
+    private readonly Action<string, PreviewFrame>? zoom;
     private CancellationTokenSource? loading;
     private PreviewFrame? frame;
     private bool failed;
 
     public ReviewPhotoCell() => InitializeComponent();
 
-    internal ReviewPhotoCell(ReviewPhotoChoice choice, ReviewImageCache? cache,
-        Action<ReviewPhotoChoice, PreviewFrame> zoom) : this()
+    internal ReviewPhotoCell(PhotoCardChoice choice, Func<string, CancellationToken, Task<PreviewFrame?>>? loadPreview,
+        Action<string, PreviewFrame> zoom) : this()
     {
         this.choice = choice;
-        this.cache = cache;
+        this.loadPreview = loadPreview;
         this.zoom = zoom;
         DataContext = choice;
-        if (cache is null)
+        if (loadPreview is null)
             PreviewHint.Text = "预览运行时不可用";
         EffectiveViewportChanged += OnViewportChanged;
         DetachedFromVisualTree += (_, _) => ReleasePreview();
@@ -43,17 +43,17 @@ public partial class ReviewPhotoCell : UserControl
             ReleasePreview();
             return;
         }
-        if (cache is null || choice is null || loading is not null || frame is not null || failed)
+        if (loadPreview is null || choice is null || loading is not null || frame is not null || failed)
             return;
 
         using var request = new CancellationTokenSource();
         loading = request;
         try
         {
-            var image = await cache.GetAsync(choice.Path, request.Token);
+            var image = await loadPreview(choice.Path, request.Token);
             if (!request.IsCancellationRequested && image is not null)
             {
-                var bitmap = await Task.Run(() => ReviewImageCache.Decode(image, 1280), request.Token);
+                var bitmap = await Task.Run(() => PreviewBitmap.Decode(image, 1280), request.Token);
                 if (request.IsCancellationRequested)
                 {
                     bitmap.Dispose();
@@ -105,7 +105,7 @@ public partial class ReviewPhotoCell : UserControl
     private void OnZoom(object? sender, RoutedEventArgs args)
     {
         if (choice is not null && frame is not null)
-            zoom?.Invoke(choice, frame);
+            zoom?.Invoke(choice.Name, frame);
     }
 
     private void OnCardContextRequested(object? sender, ContextRequestedEventArgs args)
@@ -121,7 +121,7 @@ public partial class ReviewPhotoCell : UserControl
                 .Any(visual => visual is Button || (visual == PhotoPreview && PhotoPreview.WasPanning)))
             return;
 
-        KeepPhoto.SetCurrentValue(ToggleButton.IsCheckedProperty, KeepPhoto.IsChecked != true);
+        SelectPhoto.SetCurrentValue(ToggleButton.IsCheckedProperty, SelectPhoto.IsChecked != true);
         args.Handled = true;
     }
 }
