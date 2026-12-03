@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Fgaesq.Desktop.Inference;
 using Fgaesq.Desktop.Inference.Previews;
@@ -23,8 +21,6 @@ public partial class MainWindow : Window
     private readonly PreviewCache? previews;
     private readonly PhotoRatingWriter? ratingWriter;
     private CancellationTokenSource? currentRank;
-    private CancellationTokenSource? currentPreview;
-    private Task activePreview = Task.CompletedTask;
     private int skipped;
 
     public MainWindow()
@@ -38,6 +34,7 @@ public partial class MainWindow : Window
             var package = PackageLayout.Find();
             worker = new FgaWorker(package);
             previews = new PreviewCache(worker);
+            PhotosList.Previews = previews;
             var exifTool = Path.Combine(package.Root, "runtime", "exiftool", "exiftool.exe");
             if (File.Exists(exifTool))
                 ratingWriter = new PhotoRatingWriter(exifTool);
@@ -142,76 +139,5 @@ public partial class MainWindow : Window
             : SeriesMode
                 ? $"{count} 张照片 · {groups.Count} 组 · 约 {PhotoSelection.WorkCount(groups, true) * passes:N0} 次比较或评分"
                 : $"{count} 张照片 · 每张独立评分 {passes} 次后统一排序";
-    }
-
-    private void OnPhotoSelected(object? sender, SelectionChangedEventArgs args) =>
-        activePreview = RefreshPreviewAsync();
-
-    private async Task RefreshPreviewAsync()
-    {
-        currentPreview?.Cancel();
-        ClearPreview();
-        PreviewScoreWarning.DataContext = PhotosList.SelectedItem;
-        if (PhotosList.SelectedItem is not DisplayPhoto photo)
-        {
-            OpenOriginal.IsEnabled = false;
-            PreviewCaption.Text = "";
-            PreviewHint.Text = "选中照片后显示预览";
-            return;
-        }
-
-        OpenOriginal.IsEnabled = true;
-        PreviewCaption.Text = photo.Name;
-        PreviewHint.Text = "正在加载…";
-        if (previews is null)
-            return;
-
-        using var cancellation = new CancellationTokenSource();
-        currentPreview = cancellation;
-        try
-        {
-            var frame = await previews.GetAsync(photo.Path, cancellation.Token);
-            if (frame is null)
-            {
-                if (!cancellation.IsCancellationRequested)
-                    PreviewHint.Text = "此照片无法预览";
-                return;
-            }
-
-            var bitmap = await Task.Run(() => PreviewBitmap.Decode(frame, 1440), cancellation.Token);
-            if (cancellation.IsCancellationRequested)
-            {
-                bitmap.Dispose();
-                return;
-            }
-            PreviewImage.Source = bitmap;
-            PreviewHint.Text = "";
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception)
-        {
-            if (!cancellation.IsCancellationRequested)
-                PreviewHint.Text = "此照片无法预览";
-        }
-        finally
-        {
-            if (currentPreview == cancellation)
-                currentPreview = null;
-        }
-    }
-
-    private void ClearPreview()
-    {
-        var previous = PreviewImage.Source as Bitmap;
-        PreviewImage.Source = null;
-        previous?.Dispose();
-    }
-
-    private void OnOpenOriginal(object? sender, RoutedEventArgs args)
-    {
-        if (PhotosList.SelectedItem is not DisplayPhoto photo)
-            return;
-        try { Process.Start(new ProcessStartInfo(photo.Path) { UseShellExecute = true }); }
-        catch (Exception error) { StatusLabel.Text = error.Message; }
     }
 }

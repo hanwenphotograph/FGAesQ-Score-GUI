@@ -2,6 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:model="using:Fgaesq.Desktop.Inference"
         xmlns:local="using:Fgaesq.Desktop"
+        xmlns:photos="using:Fgaesq.Desktop.Photos"
+        xmlns:layout="using:Fgaesq.Desktop.Photos.Layout"
         x:Class="Fgaesq.Desktop.MainWindow"
         Title="FGAesQ 照片排序" Icon="/Assets/FGAesQ.ico" Width="1160" Height="760" MinWidth="880" MinHeight="590"
         WindowStartupLocation="CenterScreen" Background="#101719" Foreground="#E8F0EF"
@@ -27,9 +29,11 @@
     <Style Selector="Grid.toolbar Button">
       <Setter Property="Padding" Value="8,8" />
     </Style>
-    <Style Selector="ListBoxItem">
-      <Setter Property="Padding" Value="8,9" />
+    <Style Selector=":is(ListBox).photo-list ListBoxItem">
+      <Setter Property="Padding" Value="6" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
   </Window.Styles>
 
@@ -98,31 +102,34 @@
               <Button x:Name="ExportCsv" Content="导出 CSV" IsEnabled="False" Click="OnExport" />
             </StackPanel>
           </Grid>
-          <Grid Grid.Row="1" ColumnDefinitions="44,*,75" Margin="8,0,10,0">
-            <TextBlock Text="名次" Classes="muted" FontSize="12" />
-            <TextBlock Grid.Column="1" Text="文件" Classes="muted" FontSize="12" />
-            <TextBlock Grid.Column="2" Text="审美分" Classes="muted" FontSize="12" HorizontalAlignment="Right" />
+          <ComboBox x:Name="PhotoLayoutPicker" Grid.Row="1" SelectedIndex="0" MinWidth="104"
+                    SelectionChanged="OnPhotoLayoutChanged" AutomationProperties.Name="照片列表视图">
+            <ComboBoxItem Content="列表" />
+            <ComboBoxItem Content="每行 2 张" />
+            <ComboBoxItem Content="每行 3 张" />
+          </ComboBox>
+          <Grid Grid.Row="2" RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="68,42,*,75" Margin="6,0,16,6"
+                  IsVisible="{Binding !IsGrid, ElementName=PhotosList}">
+              <TextBlock Grid.Column="1" Text="名次" Classes="muted" FontSize="12" />
+              <TextBlock Grid.Column="2" Text="文件" Classes="muted" FontSize="12" />
+              <TextBlock Grid.Column="3" Text="审美分" Classes="muted" FontSize="12" HorizontalAlignment="Right" />
+            </Grid>
+            <photos:PhotoList x:Name="PhotosList" Grid.Row="1" Classes="photo-list" Background="#131C1E" CornerRadius="8"
+                              ClipToBounds="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              SelectionChanged="OnPhotoSelected">
+              <photos:PhotoList.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <layout:PhotoListPanel />
+                </ItemsPanelTemplate>
+              </photos:PhotoList.ItemsPanel>
+              <photos:PhotoList.ItemTemplate>
+                <DataTemplate x:DataType="model:DisplayPhoto">
+                  <photos:PhotoListItem />
+                </DataTemplate>
+              </photos:PhotoList.ItemTemplate>
+            </photos:PhotoList>
           </Grid>
-          <ListBox x:Name="PhotosList" Grid.Row="2" Background="#131C1E" CornerRadius="8"
-                   SelectionChanged="OnPhotoSelected">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="model:DisplayPhoto">
-                <Grid ColumnDefinitions="44,*,75" ToolTip.Tip="{Binding Path}">
-                  <TextBlock Text="{Binding RankLabel}" VerticalAlignment="Center"
-                             Foreground="{DynamicResource PhotoAccentBrush}" FontSize="15" FontWeight="SemiBold" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding GroupLabel}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBlock Text="⚠" Foreground="#FFC875" IsVisible="{Binding HasScoreWarning}"
-                               ToolTip.Tip="{Binding ScoreWarning}" AutomationProperties.Name="{Binding ScoreWarning}" />
-                    <TextBlock Text="{Binding ScoreLabel}" FontWeight="SemiBold" />
-                  </StackPanel>
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
         </Grid>
       </Border>
 

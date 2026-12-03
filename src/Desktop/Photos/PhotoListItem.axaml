@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:model="using:Fgaesq.Desktop.Inference"
+             xmlns:photos="using:Fgaesq.Desktop.Photos"
+             x:Class="Fgaesq.Desktop.Photos.PhotoListItem" x:DataType="model:DisplayPhoto" x:Name="Item"
+             IsGrid="{Binding IsGrid, RelativeSource={RelativeSource AncestorType=photos:PhotoList}}"
+             Classes.grid="{Binding IsGrid, ElementName=Item}"
+             ToolTip.Tip="{Binding Path}">
+  <UserControl.Styles>
+    <Style Selector="Border.thumbnail">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <Style Selector="TextBlock.rank">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="StackPanel.details">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="StackPanel.score">
+      <Setter Property="Grid.Column" Value="3" />
+    </Style>
+    <Style Selector="photos|PhotoListItem.grid Grid#Card">
+      <Setter Property="RowSpacing" Value="4" />
+    </Style>
+    <Style Selector="photos|PhotoListItem.grid Border.thumbnail">
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="photos|PhotoListItem.grid TextBlock.rank">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="2" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="photos|PhotoListItem.grid StackPanel.details">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.Row" Value="1" />
+    </Style>
+    <Style Selector="photos|PhotoListItem.grid StackPanel.score">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.Row" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid x:Name="Card" ColumnDefinitions="Auto,42,*,Auto" RowDefinitions="*">
+    <Border Classes="thumbnail" CornerRadius="5" ClipToBounds="True" Background="#0F1618">
+      <Grid>
+        <Image x:Name="Thumbnail" Stretch="Uniform" />
+        <TextBlock x:Name="ThumbnailUnavailable" Text="无预览" IsVisible="False" FontSize="11" Foreground="#9FB1AE"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <TextBlock Classes="rank" Text="{Binding RankLabel}" VerticalAlignment="Center"
+               Foreground="{DynamicResource PhotoAccentBrush}" FontWeight="SemiBold" />
+    <StackPanel Classes="details" Spacing="1" VerticalAlignment="Center">
+      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+      <TextBlock Text="{Binding GroupLabel}" Foreground="#9FB1AE" FontSize="11" TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+    <StackPanel Classes="score" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0"
+                HorizontalAlignment="Right" VerticalAlignment="Center">
+      <TextBlock Text="⚠" Foreground="#FFC875" IsVisible="{Binding HasScoreWarning}"
+                 ToolTip.Tip="{Binding ScoreWarning}" AutomationProperties.Name="{Binding ScoreWarning}" />
+      <TextBlock Text="{Binding ScoreLabel}" FontWeight="SemiBold" />
+    </StackPanel>
+  </Grid>
+</UserControl>
